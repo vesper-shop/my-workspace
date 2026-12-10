@@ -294,8 +294,9 @@ pub async fn upload(input: Upload, source: Vec<u8>) -> Result<Photo, ApiError> {
     let thumb_hash = hex::decode(&prepared.thumb_hash)
         .map(|bytes| URL_SAFE_NO_PAD.encode(bytes))
         .map_err(|_| ApiError::Protocol("the photo thumb hash is invalid".to_owned()))?;
+    let body = caption(&input.title, input.description.as_deref());
     let mut entry = serde_json::json!({
-        "body": caption(&input.title, input.description.as_deref()),
+        "body": body,
         "tags": tags,
         "visibility": "public",
     });
@@ -346,11 +347,25 @@ pub async fn upload(input: Upload, source: Vec<u8>) -> Result<Photo, ApiError> {
     .await?
     .json()
     .await?;
+    let created_at = time::OffsetDateTime::now_utc().unix_timestamp() * 1000;
     let photo = entry
         .photos
-        .first()
+        .into_iter()
+        .next()
         .ok_or_else(|| ApiError::Protocol("the new entry has no photo".to_owned()))?;
-    get(&photo.id).await
+    Ok(RemotePhoto {
+        id: photo.id,
+        width: prepared.width,
+        height: prepared.height,
+        taken_at,
+        geo: input.geo,
+        entry_id: created.id,
+        caption: body,
+        tags,
+        occurred_at: taken_at.unwrap_or(created_at),
+        thumb_hash,
+    }
+    .into_photo())
 }
 
 pub async fn image(key: &str) -> Result<Vec<u8>, ApiError> {

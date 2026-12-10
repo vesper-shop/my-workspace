@@ -1,7 +1,7 @@
 use crate::UgosError;
 use der::{Reader, SliceReader, Tag, TagNumber};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-use rustls::crypto::{CryptoProvider, ring, verify_tls13_signature_with_raw_key};
+use rustls::crypto::{CryptoProvider, aws_lc_rs, verify_tls13_signature_with_raw_key};
 use rustls::pki_types::{CertificateDer, ServerName, SubjectPublicKeyInfoDer, UnixTime};
 use rustls::{DigitallySignedStruct, Error, SignatureScheme};
 use sha2::{Digest, Sha256};
@@ -153,7 +153,7 @@ impl ServerCertVerifier for LearningVerifier {
 }
 
 fn client_config(verifier: Arc<dyn ServerCertVerifier>) -> Result<rustls::ClientConfig, UgosError> {
-    rustls::ClientConfig::builder_with_provider(Arc::new(ring::default_provider()))
+    rustls::ClientConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
         .with_safe_default_protocol_versions()
         .map_err(|error| UgosError::Encryption(format!("could not enable TLS: {error}")))
         .map(|builder| {
@@ -167,7 +167,7 @@ fn client_config(verifier: Arc<dyn ServerCertVerifier>) -> Result<rustls::Client
 pub(crate) fn http_client(fingerprint: CertFingerprint) -> Result<reqwest::Client, UgosError> {
     let verifier = Arc::new(PinnedVerifier {
         fingerprint,
-        provider: Arc::new(ring::default_provider()),
+        provider: Arc::new(aws_lc_rs::default_provider()),
     });
     reqwest::Client::builder()
         .no_proxy()
@@ -182,7 +182,7 @@ pub(crate) async fn probe_fingerprint(host: &str, port: u16) -> Result<CertFinge
     let fingerprint = Arc::new(Mutex::new(None));
     let verifier = Arc::new(LearningVerifier {
         fingerprint: Arc::clone(&fingerprint),
-        provider: Arc::new(ring::default_provider()),
+        provider: Arc::new(aws_lc_rs::default_provider()),
     });
     let client = reqwest::Client::builder()
         .no_proxy()

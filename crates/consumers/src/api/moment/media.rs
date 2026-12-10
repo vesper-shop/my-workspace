@@ -123,12 +123,12 @@ pub(super) fn prepare(source: &[u8]) -> Result<Prepared, Error> {
     image
         .write_to(&mut original, ImageFormat::Png)
         .map_err(Error::Encode)?;
-    let thumbnail = image.resize(600, 600, FilterType::Lanczos3);
+    let thumbnail = image.thumbnail(600, 600);
     let mut thumbnail_bytes = Vec::new();
     JpegEncoder::new_with_quality(&mut thumbnail_bytes, 90)
         .encode_image(&thumbnail)
         .map_err(Error::Encode)?;
-    let placeholder = image.resize(100, 100, FilterType::Lanczos3).to_rgba8();
+    let placeholder = thumbnail.resize(100, 100, FilterType::Triangle).to_rgba8();
     let thumb_hash = hex::encode(thumbhash::rgba_to_thumb_hash(
         usize::try_from(placeholder.width()).map_err(|_| Error::ImageTooLarge)?,
         usize::try_from(placeholder.height()).map_err(|_| Error::ImageTooLarge)?,

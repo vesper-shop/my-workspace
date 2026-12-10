@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, HashSet};
 struct Envelope {
     code: Option<i64>,
     status: Option<i64>,
+    timestamp: Option<String>,
     data: Option<serde_json::Value>,
 }
 
@@ -31,6 +32,10 @@ impl Envelope {
                 })
             }
             Some(10000 | 10002) => Err("Skland login expired. Scan again in Settings.".into()),
+            Some(10003) => Err(
+                "Skland rejected the request signature. Check that the system clock is correct."
+                    .into(),
+            ),
             Some(code) => Err(format!("Skland request failed (code {code})")),
             None => Err("Invalid Skland response".into()),
         }
@@ -150,6 +155,7 @@ struct Client<'a> {
     client: reqwest::Client,
     cred: &'a str,
     token: String,
+    clock_offset: i64,
 }
 impl<'a> Client<'a> {
     async fn new(session: &'a Session) -> Result<Self, String> {
@@ -157,20 +163,27 @@ impl<'a> Client<'a> {
             return Err("Skland is not connected".into());
         };
         let client = transport::client()?;
-        let token: Token = request(
+        let response: Envelope = transport::json(
             client
                 .get("https://zonai.skland.com/api/v1/auth/refresh")
                 .header("cred", cred),
         )
         .await?;
+        let clock_offset = response
+            .timestamp
+            .as_deref()
+            .and_then(|timestamp| timestamp.parse::<i64>().ok())
+            .map_or(0, |server| server - transport::now());
+        let token: Token = response.decode()?;
         Ok(Self {
             client,
             cred,
             token: token.token,
+            clock_offset,
         })
     }
     async fn get<T: DeserializeOwned>(&self, url: reqwest::Url) -> Result<T, String> {
-        let timestamp = (transport::now() - 1).to_string();
+        let timestamp = (transport::now() + self.clock_offset - 1).to_string();
         let headers = format!(
             "{{\"platform\":\"\",\"timestamp\":\"{timestamp}\",\"dId\":\"\",\"vName\":\"\"}}"
         );

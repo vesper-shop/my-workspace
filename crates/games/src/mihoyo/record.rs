@@ -1,4 +1,4 @@
-use super::{Identity, Roles, TokenKind, passport, request, signature};
+use super::{Roles, TokenKind, exchange_token, request, signature};
 use crate::session::{RecordDevice, Session};
 use crate::{Account, Game, transport};
 use rand::RngExt;
@@ -17,12 +17,6 @@ pub struct RecordSession {
     accounts: std::sync::Arc<tokio::sync::Mutex<BTreeMap<String, Account>>>,
     pub(super) challenges: std::sync::Arc<tokio::sync::Mutex<BTreeMap<String, String>>>,
     pub(super) verification_traces: std::sync::Arc<tokio::sync::Mutex<BTreeMap<String, String>>>,
-}
-
-#[derive(Deserialize)]
-struct CookieToken {
-    uid: String,
-    cookie_token: String,
 }
 
 #[derive(Deserialize)]
@@ -92,6 +86,7 @@ impl RecordSession {
             mid,
             stoken,
             ltoken,
+            device: session_device,
             record,
             ..
         } = session
@@ -103,22 +98,10 @@ impl RecordSession {
             .as_ref()
             .map(|record| record.id.clone())
             .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-        let identity = Identity {
-            aid: account_id.clone(),
-            mid: mid.clone(),
-        };
-        let token: CookieToken = request(passport(
-            &client,
-            TokenKind::Cookie,
-            &device,
-            stoken,
-            &identity,
-        ))
-        .await
-        .map_err(|error| format!("Game-record Cookie exchange: {error}"))?;
-        if token.uid != *account_id || token.cookie_token.is_empty() {
-            return Err("Game-record Cookie exchange returned an invalid account".into());
-        }
+        let cookie_token =
+            exchange_token(&client, TokenKind::CookieToken, session_device, stoken, mid)
+                .await
+                .map_err(|error| format!("Game-record Cookie exchange: {error}"))?;
         let record = if let Some(record) = record
             .as_ref()
             .filter(|record| transport::now() - record.updated_at < 3 * 24 * 60 * 60)
@@ -176,9 +159,11 @@ impl RecordSession {
         };
         let cookies = BTreeMap::from([
             ("account_id".into(), account_id.clone()),
-            ("cookie_token".into(), token.cookie_token),
+            ("account_mid_v2".into(), mid.clone()),
+            ("cookie_token_v2".into(), cookie_token),
             ("ltuid".into(), account_id.clone()),
-            ("ltoken".into(), ltoken.clone()),
+            ("ltoken_v2".into(), ltoken.clone()),
+            ("ltmid_v2".into(), mid.clone()),
         ]);
         let mut session = session.clone();
         if let Session::Mihoyo { record: saved, .. } = &mut session {

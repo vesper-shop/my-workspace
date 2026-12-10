@@ -127,9 +127,9 @@ it("keeps formatting commands and task-list conversion usable", async () => {
 		expect(context.changes.mock.lastCall?.[0]).toContain("## **Hello**");
 		editor.setMarkdown("- Todo", []);
 		editor.execute("task");
-		expect(context.changes.mock.lastCall?.[0]).toBe("* [ ] Todo\n");
+		expect(context.changes.mock.lastCall?.[0]).toBe("- [ ] Todo\n");
 		editor.execute("task");
-		expect(context.changes.mock.lastCall?.[0]).toBe("* Todo\n");
+		expect(context.changes.mock.lastCall?.[0]).toBe("- Todo\n");
 	} finally {
 		await context.dispose();
 	}
@@ -169,7 +169,7 @@ it("removes a blockquote without flattening its nested list", async () => {
 	const context = await setup("> - One\n> - Two");
 	try {
 		context.editor.execute("blockquote");
-		expect(context.changes.mock.lastCall?.[0]).toBe("* One\n* Two\n");
+		expect(context.changes.mock.lastCall?.[0]).toBe("- One\n- Two\n");
 	} finally {
 		await context.dispose();
 	}

@@ -134,14 +134,33 @@ impl Reader {
             .user_agent(concat!("Vesper/", env!("CARGO_PKG_VERSION"), " newspaper"))
             .build()
             .map_err(|error| format!("Could not create the newspaper client: {error}"))?;
-        let mut request = client.get(ENDPOINT);
-        if let Some(etag) = cache.as_ref().and_then(|cached| cached.etag.as_deref()) {
-            request = request.header(header::IF_NONE_MATCH, etag);
-        }
-        let response = request
-            .send()
-            .await
-            .map_err(|error| format!("Could not reach AIHOT: {error}"))?;
+        let etag = cache.as_ref().and_then(|cached| cached.etag.clone());
+        let send = || {
+            let mut request = client.get(ENDPOINT);
+            if let Some(etag) = &etag {
+                request = request.header(header::IF_NONE_MATCH, etag);
+            }
+            request.send()
+        };
+        let response = match send().await {
+            Err(error) if error.is_connect() || error.is_timeout() => send().await,
+            result => result,
+        };
+        let response = match response {
+            Ok(response) => response,
+            Err(error) => {
+                if let Some(cached) = cache.as_ref() {
+                    return Ok(cached.daily.clone());
+                }
+                let cause = std::iter::successors(std::error::Error::source(&error), |source| {
+                    source.source()
+                })
+                .last()
+                .map(|source| format!(" ({source})"))
+                .unwrap_or_default();
+                return Err(format!("Could not reach AIHOT: {error}{cause}"));
+            }
+        };
         match response.status() {
             StatusCode::NOT_MODIFIED => {
                 let cached = cache

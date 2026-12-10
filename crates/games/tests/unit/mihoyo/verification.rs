@@ -296,6 +296,7 @@ async fn redacts_diagnostics() {
 async fn requires_captcha() {
     let response = Envelope {
         retcode: 30001,
+        message: String::new(),
         data: None,
     };
     let error = response.verification::<Verified>().err().unwrap();

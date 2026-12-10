@@ -138,6 +138,7 @@
 	img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 	.contain img { object-fit: contain; }
 	.thumbhash { scale: 1.1; filter: blur(0.25rem); }
+	.contain .thumbhash { scale: none; filter: none; }
 	.preview.hidden, .thumbhash.hidden { opacity: 0; }
 	.original { opacity: 0; }
 	.original.ready { opacity: 1; }

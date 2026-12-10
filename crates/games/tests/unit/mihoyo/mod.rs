@@ -76,6 +76,7 @@ fn note_verification() {
         assert!(!encoded.to_string().contains("private-token"));
         let response = Envelope {
             retcode: code,
+            message: String::new(),
             data: None,
         };
         assert_eq!(response.decode::<RailNotes>().err().unwrap(), message);
@@ -96,37 +97,41 @@ async fn qr_waiting() {
 }
 
 #[test]
-fn ltoken_signature() {
-    let request = passport(
+fn ltoken_exchange_signature() {
+    let request = exchange(
         &transport::client().unwrap(),
         TokenKind::LToken,
         "test-device",
-        "test-stoken",
-        &Identity {
-            aid: "123".into(),
-            mid: "test-mid".into(),
-        },
+        "v2_test-stoken",
+        "test-mid",
     )
+    .unwrap()
     .build()
     .unwrap();
-    assert_eq!(request.method(), reqwest::Method::GET);
-    assert_eq!(request.url().path(), "/account/auth/api/getLTokenBySToken");
-    assert!(request.body().is_none());
+    assert_eq!(request.method(), reqwest::Method::POST);
+    assert_eq!(request.url().path(), "/account/ma-cn-session/app/exchange");
+    let body = std::str::from_utf8(request.body().unwrap().as_bytes().unwrap()).unwrap();
+    assert_eq!(
+        body,
+        r#"{"mid":"test-mid","dst_token_type":2,"src_token":{"token_type":1,"token":"v2_test-stoken"}}"#
+    );
     assert_eq!(request.headers()["x-rpc-app_id"], "bll8iq97cem8");
     assert_eq!(request.headers()["x-rpc-client_type"], "2");
     assert_eq!(request.headers()["x-rpc-device_id"], "test-device");
-    assert_eq!(
-        request.headers()["Cookie"],
-        "stoken=test-stoken; stuid=123; mid=test-mid"
-    );
+    assert!(request.headers().get("Cookie").is_none());
     let parts: Vec<_> = request.headers()["DS"]
         .to_str()
         .unwrap()
         .split(',')
         .collect();
     assert_eq!(parts.len(), 3);
+    assert!(
+        parts[1]
+            .parse::<u32>()
+            .is_ok_and(|nonce| (100000..200000).contains(&nonce))
+    );
     let input = format!(
-        "salt=JwYDpKvLj6MrMqqYU6jTKF17KNO2PXoS&t={}&r={}&b={{}}&q=",
+        "salt=JwYDpKvLj6MrMqqYU6jTKF17KNO2PXoS&t={}&r={}&b={body}&q=",
         parts[0], parts[1]
     );
     assert_eq!(parts[2], hex::encode(Md5::digest(input.as_bytes())));
@@ -287,6 +292,7 @@ fn reports_rejected_pull_key() {
     for code in [-100, -101] {
         let response = Envelope {
             retcode: code,
+            message: String::new(),
             data: None,
         };
         let error = response.gacha().err().unwrap();

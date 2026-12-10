@@ -24,11 +24,14 @@ pub(crate) async fn json_with_headers<T: DeserializeOwned>(
         .send()
         .await
         .map_err(|_| "Could not reach the game service. Try again later.".to_owned())?;
-    if !response.status().is_success() {
-        return Err(format!(
-            "Game service returned HTTP {}",
-            response.status().as_u16()
-        ));
+    let status = response.status();
+    if !status.is_success()
+        && !matches!(
+            status,
+            reqwest::StatusCode::UNAUTHORIZED | reqwest::StatusCode::FORBIDDEN
+        )
+    {
+        return Err(format!("Game service returned HTTP {}", status.as_u16()));
     }
     let headers = response.headers().clone();
     let mut body = Vec::new();
@@ -45,7 +48,12 @@ pub(crate) async fn json_with_headers<T: DeserializeOwned>(
     serde_json::from_slice(&body)
         .map(|body| (body, headers))
         .map_err(|_| {
-            "The game service returned an unsupported response. Please update Vesper.".to_owned()
+            if status.is_success() {
+                "The game service returned an unsupported response. Please update Vesper."
+                    .to_owned()
+            } else {
+                format!("Game service returned HTTP {}", status.as_u16())
+            }
         })
 }
 

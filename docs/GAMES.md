@@ -70,9 +70,12 @@ replacing a newer view. Failed refreshes remain visible while previously display
 ## miHoYo record and human verification
 
 miHoYo uses the account QR API with a consistent device identifier across creation and polling.
-Confirmation returns SToken directly, without the legacy GameToken exchange. LToken exchange uses
-passport client headers and a DS v2 signature with `{}` as the GET signature body. Errors identify
-the failed stage without exposing response bodies. Risk rejection (-3503) stops polling; the user
+Confirmation returns a v2 SToken directly, without the legacy GameToken exchange. The legacy
+`getLTokenBySToken` and `getCookieAccountInfoBySToken` endpoints reject v2 STokens, so LToken and
+CookieToken come from `ma-cn-session/app/exchange` (`dst_token_type` 2 and 4) with the QR device ID,
+passport client headers, and a passport-salt DS over the body in Gson key order. Requests send the
+results as `ltoken_v2`/`cookie_token_v2` cookies. Errors identify the failed stage and include the
+retcode and message, never tokens. Risk rejection (-3503) stops polling; the user
 can create a new code after checking login in the Miyoushe app.
 
 Genshin and Star Rail daily notes use Hutao's CookieToken/LToken, DS v2 (X4), client type `5`,

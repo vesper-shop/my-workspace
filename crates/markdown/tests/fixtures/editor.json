@@ -1,6 +1,6 @@
 [
   {
-    "candidate": "# Title\n\nHello **world** and *friends*.\n\n> Quote\n\n* One\n* Two\n\n1. First\n2. Second\n",
+    "candidate": "# Title\n\nHello **world** and *friends*.\n\n> Quote\n\n- One\n- Two\n\n1. First\n2. Second\n",
     "name": "commonmark",
     "protected": [],
     "ranges": [],
@@ -21,7 +21,7 @@
     "source": "| A | B |\n|:---|---:|\n| 1 | **2** |\n"
   },
   {
-    "candidate": "* [x] Done\n* [ ] Todo\n",
+    "candidate": "- [x] Done\n- [ ] Todo\n",
     "name": "tasks",
     "protected": [],
     "ranges": [],
@@ -183,7 +183,7 @@
   {
     "name": "formatted link",
     "source": "[**bold** plain](https://example.com)",
-    "candidate": "**[bold](https://example.com)** [plain](https://example.com)\n",
+    "candidate": "[**bold** plain](https://example.com)\n",
     "protected": [],
     "ranges": []
   },

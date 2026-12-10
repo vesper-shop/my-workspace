@@ -84,9 +84,9 @@
 		tagsAfter = tagStrip.scrollLeft + tagStrip.clientWidth < tagStrip.scrollWidth - 1;
 	}
 
-	function scrollTags(edge: "start" | "end") {
-		tagStrip?.scrollTo({
-			left: edge === "start" ? 0 : tagStrip.scrollWidth,
+	function scrollTags(direction: -1 | 1) {
+		tagStrip?.scrollBy({
+			left: direction * tagStrip.clientWidth * 0.8,
 			behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
 		});
 	}
@@ -452,7 +452,7 @@
 	{#if display !== "archived" && stripTags.length > 0}
 		<div class="tag-navigation">
 			{#if tagsBefore}
-				<button class="tag-scroll tag-start" type="button" aria-label="Scroll tags to start" title="Scroll tags to start" onclick={() => scrollTags("start")}><ChevronLeft size={14} /></button>
+				<button class="tag-scroll tag-start" type="button" aria-label="Scroll tags left" title="Scroll tags left" onclick={() => scrollTags(-1)}><ChevronLeft size={14} /></button>
 			{/if}
 		<div class="tag-index" aria-label="Memo tags" bind:this={tagStrip} onscroll={measureTags}>
 			<span>tags</span>
@@ -471,7 +471,7 @@
 			{/each}
 		</div>
 			{#if tagsAfter}
-				<button class="tag-scroll tag-end" type="button" aria-label="Scroll tags to end" title="Scroll tags to end" onclick={() => scrollTags("end")}><ChevronRight size={14} /></button>
+				<button class="tag-scroll tag-end" type="button" aria-label="Scroll tags right" title="Scroll tags right" onclick={() => scrollTags(1)}><ChevronRight size={14} /></button>
 			{/if}
 		</div>
 	{/if}

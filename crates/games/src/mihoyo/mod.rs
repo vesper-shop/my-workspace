@@ -16,6 +16,8 @@ pub(crate) const VERIFICATION_MESSAGE: &str = "miHoYo requires security verifica
 #[derive(Deserialize)]
 struct Envelope {
     retcode: i64,
+    #[serde(default)]
+    message: String,
     data: Option<serde_json::Value>,
 }
 
@@ -57,7 +59,10 @@ impl Envelope {
                 "miHoYo blocked this login because the device or network was flagged as risky. Verify that you can sign in to the Miyoushe mobile app, then create a new QR code."
                     .to_owned(),
             ),
-            _ => Err("miHoYo rejected the request with an unrecognized error. Please try again manually later.".into()),
+            code => Err(format!(
+                "miHoYo rejected the request (retcode {code}: {}). Please try again manually later.",
+                self.message.trim()
+            )),
         }
     }
 }
@@ -65,7 +70,7 @@ impl Envelope {
 fn signature(salt: &str, body: Option<&str>, query: &str) -> String {
     let timestamp = transport::now();
     let random = uuid::Uuid::new_v4();
-    let nonce = if salt == "xV8v4Qu54lUKrEYFZkJhB8cuOh9Asafs" {
+    let nonce = if matches!(salt, "xV8v4Qu54lUKrEYFZkJhB8cuOh9Asafs" | PASSPORT_SALT) {
         (100000 + random.as_u128() % 100000).to_string()
     } else {
         random.as_bytes()[..6]
@@ -142,50 +147,64 @@ struct Identity {
     aid: String,
     mid: String,
 }
-#[derive(Deserialize)]
-struct LToken {
-    ltoken: String,
-}
+const PASSPORT_SALT: &str = "JwYDpKvLj6MrMqqYU6jTKF17KNO2PXoS";
 
+#[derive(Clone, Copy)]
 enum TokenKind {
-    LToken,
-    Cookie,
+    LToken = 2,
+    CookieToken = 4,
 }
 
-fn passport(
+#[derive(Deserialize)]
+struct Exchanged {
+    token: Token,
+}
+
+fn exchange(
     client: &reqwest::Client,
     kind: TokenKind,
     device: &str,
     stoken: &str,
-    identity: &Identity,
-) -> reqwest::RequestBuilder {
-    let url = match kind {
-        TokenKind::LToken => "https://passport-api.mihoyo.com/account/auth/api/getLTokenBySToken",
-        TokenKind::Cookie => {
-            "https://passport-api.mihoyo.com/account/auth/api/getCookieAccountInfoBySToken"
-        }
+    mid: &str,
+) -> Result<reqwest::RequestBuilder, String> {
+    let encode = |value: &str| {
+        serde_json::to_string(value).map_err(|_| "Could not encode the miHoYo token".to_owned())
     };
-    client
-        .get(url)
-        .header(
-            "Cookie",
-            format!(
-                "stoken={stoken}; stuid={}; mid={}",
-                identity.aid, identity.mid
-            ),
-        )
+    // The DS covers the body exactly as the app's Gson HashMap orders its keys.
+    let body = format!(
+        r#"{{"mid":{},"dst_token_type":{},"src_token":{{"token_type":1,"token":{}}}}}"#,
+        encode(mid)?,
+        kind as u8,
+        encode(stoken)?
+    );
+    Ok(client
+        .post("https://passport-api.mihoyo.com/account/ma-cn-session/app/exchange")
+        .header("Content-Type", "application/json")
+        .header("Accept", "application/json")
+        .header("User-Agent", "okhttp/4.9.3")
         .header("x-rpc-app_id", "bll8iq97cem8")
-        .header("x-rpc-app_version", "2.95.1")
+        .header("x-rpc-app_version", "2.118.1")
         .header("x-rpc-client_type", "2")
         .header("x-rpc-device_id", device)
         .header("x-rpc-game_biz", "bbs_cn")
-        .header("x-rpc-sdk_version", "2.16.0")
-        .header("Accept", "application/json")
-        .header("User-Agent", "miHoYoBBS/2.95.1")
-        .header(
-            "DS",
-            signature("JwYDpKvLj6MrMqqYU6jTKF17KNO2PXoS", Some("{}"), ""),
-        )
+        .header("x-rpc-sdk_version", "2.44.0")
+        .header("x-rpc-account_version", "2.44.0")
+        .header("DS", signature(PASSPORT_SALT, Some(&body), ""))
+        .body(body))
+}
+
+async fn exchange_token(
+    client: &reqwest::Client,
+    kind: TokenKind,
+    device: &str,
+    stoken: &str,
+    mid: &str,
+) -> Result<String, String> {
+    let exchanged: Exchanged = request(exchange(client, kind, device, stoken, mid)?).await?;
+    if exchanged.token.token_type != kind as u8 || exchanged.token.token.is_empty() {
+        return Err("miHoYo returned an unexpected token".to_owned());
+    }
+    Ok(exchanged.token.token)
 }
 
 pub(crate) async fn poll(pending: &Pending) -> Result<Poll, String> {
@@ -233,23 +252,20 @@ pub(crate) async fn poll(pending: &Pending) -> Result<Poll, String> {
     if token.token.is_empty() || identity.aid.is_empty() || identity.mid.is_empty() {
         return Err("miHoYo QR confirmation returned incomplete credentials".to_owned());
     }
-    let ltoken: LToken = request(passport(
+    let ltoken = exchange_token(
         &client,
         TokenKind::LToken,
         &pending.device,
         &token.token,
-        &identity,
-    ))
+        &identity.mid,
+    )
     .await
     .map_err(|error| format!("LToken exchange: {error}"))?;
-    if ltoken.ltoken.is_empty() {
-        return Err("LToken exchange: miHoYo returned an empty token".to_owned());
-    }
     Ok(Poll::Complete(Session::Mihoyo {
         account_id: identity.aid,
         stoken: token.token,
         mid: identity.mid,
-        ltoken: ltoken.ltoken,
+        ltoken,
         device: pending.device.clone(),
         record: None,
     }))
@@ -272,7 +288,7 @@ fn authenticated(
         return Err("miHoYo is not connected".to_owned());
     };
     let cookie = format!(
-        "ltuid={account_id}; ltoken={ltoken}; stuid={account_id}; stoken={stoken}; mid={mid}"
+        "ltuid_v2={account_id}; ltoken_v2={ltoken}; ltmid_v2={mid}; stuid={account_id}; stoken={stoken}; mid={mid}"
     );
     let mut query: Vec<_> = url
         .query_pairs()

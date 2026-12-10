@@ -248,28 +248,28 @@ it("shows tag edge controls only for hidden tags and scrolls to both ends", asyn
 	});
 	await tick();
 	const strip = findElement<HTMLDivElement>(target, '[aria-label="Memo tags"]');
-	const scroll = vi.spyOn(strip, "scrollTo").mockImplementation(() => {});
+	const scroll = vi.spyOn(strip, "scrollBy").mockImplementation(() => {});
 	Object.defineProperties(strip, {
 		clientWidth: { configurable: true, value: 200 },
 		scrollWidth: { configurable: true, value: 800 },
 	});
 	tags.set([{ name: "updated", count: 2 }]);
 	await tick();
-	expect(target.querySelector('[aria-label="Scroll tags to start"]')).toBeNull();
-	findElement<HTMLButtonElement>(target, '[aria-label="Scroll tags to end"]').click();
-	expect(scroll).toHaveBeenLastCalledWith(expect.objectContaining({ left: 800 }));
+	expect(target.querySelector('[aria-label="Scroll tags left"]')).toBeNull();
+	findElement<HTMLButtonElement>(target, '[aria-label="Scroll tags right"]').click();
+	expect(scroll).toHaveBeenLastCalledWith(expect.objectContaining({ left: 160 }));
 	strip.scrollLeft = 600;
 	strip.dispatchEvent(new Event("scroll"));
 	await tick();
-	expect(target.querySelector('[aria-label="Scroll tags to end"]')).toBeNull();
-	findElement<HTMLButtonElement>(target, '[aria-label="Scroll tags to start"]').click();
-	expect(scroll).toHaveBeenLastCalledWith(expect.objectContaining({ left: 0 }));
+	expect(target.querySelector('[aria-label="Scroll tags right"]')).toBeNull();
+	findElement<HTMLButtonElement>(target, '[aria-label="Scroll tags left"]').click();
+	expect(scroll).toHaveBeenLastCalledWith(expect.objectContaining({ left: -160 }));
 	strip.scrollLeft = 0;
 	Object.defineProperty(strip, "scrollWidth", { value: 200 });
 	resize();
 	await tick();
-	expect(target.querySelector('[aria-label="Scroll tags to start"]')).toBeNull();
-	expect(target.querySelector('[aria-label="Scroll tags to end"]')).toBeNull();
+	expect(target.querySelector('[aria-label="Scroll tags left"]')).toBeNull();
+	expect(target.querySelector('[aria-label="Scroll tags right"]')).toBeNull();
 	await unmount(view);
 	target.remove();
 	vi.unstubAllGlobals();
