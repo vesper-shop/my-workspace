@@ -7,12 +7,16 @@ sanitizes SVG, and supplies embed styles; it performs no I/O.
 
 ## Compilation
 
-| Profile                                    | Output                                                                             |
-| ------------------------------------------ | ---------------------------------------------------------------------------------- |
-| Publication (`publication::render`)        | Syntect-highlighted code, Mermaid SVG, enriched embeds                             |
-| Knowledge (`knowledge::compile`)           | Ordinary code/Mermaid fences, enriched embeds, stable heading IDs, TOC and excerpt |
-| Knowledge fallback (`knowledge::fallback`) | Embeds remain visible as source code; no provider reads                            |
-| Memo (`render_memo`)                       | Hard line breaks and indentation-based list continuations                          |
+| Profile                                    | Output                                                                     |
+| ------------------------------------------ | -------------------------------------------------------------------------- |
+| Publication (`publication::render`)        | Syntect-highlighted code, Mermaid SVG, enriched embeds                     |
+| Knowledge (`knowledge::compile`)           | Ordinary code fences, enriched embeds, stable heading IDs, TOC and excerpt |
+| Knowledge fallback (`knowledge::fallback`) | Embeds remain visible as source code; no provider reads                    |
+| Memo (`render_memo`)                       | Hard line breaks and indentation-based list continuations                  |
+
+Knowledge leaves `mermaid` fences as code; the desktop reader renders them with the lazily loaded
+`mermaid` package using semantic colour tokens, re-renders on theme changes, and keeps the source
+block visible when rendering fails.
 
 Knowledge strips one leading frontmatter block without using it as metadata. Publication does not.
 Embed validation precedes provider reads. Rust counts prose at 350 CJK characters or 200 other words
@@ -28,8 +32,10 @@ Knowledge follows my-knowledge's content contract (`dialect.rs`):
 - `<details>`/`<summary>` blocks fold with plain-text content; other raw HTML stays text.
 - `==text==` and `=r=text==` highlight; `%%comments%%` outside code never render.
 - `[[id#Heading|label]]` and `[[#Heading]]` link to heading anchors.
-- Standalone images become captioned figures and consecutive ones a gallery; alt modifiers
-  `|300`, `|300x200` and `|blur` apply.
+- Standalone images become captioned figures and consecutive ones a gallery: one image is
+  `single`, 2–6 a `stack` with initial card depths, 7+ a `grid` whose ninth cell carries the
+  remaining count. Alt modifiers `|300`, `|300x200` and `|blur` apply; blurred figures get a
+  checkbox reveal, so they stay covered without JavaScript.
 
 ## Editing
 
@@ -78,9 +84,10 @@ that edge; `narrow` centers the same width. Alignment never changes authorizatio
 | `embed:telegram` | `url: https://t.me/channel/123`      | Public channel post |
 
 The `github`, `market-data`, and `link-preview` crates resolve provider data during compilation.
-Provider metadata never rewrites stored Markdown. GitHub, stock and website preview failures invoke
-the host's fallback policy; an unavailable Twitter preview renders a source link and explanatory
-message; Telegram does the same. Invalid fence syntax always fails before provider reads.
+Provider metadata never rewrites stored Markdown. A failed read, or provider data that fails
+validation, affects only its own card, as in my-knowledge: the card keeps its repository, code or
+source link with the reason as a status line, and the rest of the document still compiles. Invalid
+fence syntax always fails the document before provider reads.
 
 `embed:twitter` accepts only `url` and `align`. The URL must use HTTPS without credentials or a
 nondefault port, on `x.com`, `www.x.com`, `twitter.com`, `www.twitter.com`, or `mobile.twitter.com`.
@@ -91,7 +98,7 @@ in flight.
 
 `link-preview` reads the fixed Twitter syndication endpoint without redirects, with a 15-second
 timeout and 1 MiB response limit. Its typed response supplies author identity, display text range,
-media, quoted post and creation date. The shared Rust renderer slices text using provider indices,
+media, quoted post and creation date. The shared Rust renderer slices text using provider indices, which count UTF-16 code units,
 decodes HTML entities once and safely escapes the result. It validates outgoing URLs and emits
 the card used by both reading and draft preview. Images load without referrers;
 video uses native controls and never autoplays. Provider HTML and scripts never enter either view.
@@ -189,9 +196,11 @@ specify the contract with my-knowledge.
 
 `embed:annotation` uses `mark`, `note`, optional `color` and HTTP(S) `url`, followed by an exact
 `---` and a plain-text body. The mark must occur exactly once, including overlapping occurrences.
-Colors are blue (default), red, green, amber, and purple. The compiler preserves the sentence,
-highlights the mark, and places the note below it with a matching border; it does not inject scripts
-or reproduce the web reader's measured arrow. Text remains readable without JavaScript.
+Colors are blue (default), red, green, amber, and purple. The compiler emits my-knowledge's
+structure: the sentence with an `annotation-mark` highlight, then an `annotation-note` caption
+holding an empty arrow SVG and the note. The desktop reader measures the mark and note and draws
+the handwritten arrow, redrawing on resize and font loads. Without JavaScript the text and note
+stay readable and the arrow stays hidden.
 
 ## Engineering diagrams and storyboards
 

@@ -1,4 +1,4 @@
-use super::{Data, EmbedError, align, reject_unknown, required};
+use super::{Data, EmbedError, align, reject_unknown, required, unavailable};
 use html_escape::encode_quoted_attribute;
 use std::collections::HashMap;
 
@@ -14,10 +14,13 @@ pub(super) fn parse<'a>(
 
 pub(super) fn render(fields: HashMap<&str, &str>, data: &Data) -> Result<String, EmbedError> {
     let (url, align) = parse(fields)?;
-    let item = data.links.get(url).ok_or_else(|| EmbedError::MissingData {
+    let item = match data.links.get(url).ok_or_else(|| EmbedError::MissingData {
         kind: "link",
         id: url.to_owned(),
-    })?;
+    })? {
+        Ok(item) => item,
+        Err(error) => return Ok(unavailable("link", align, url, Some(url), error)),
+    };
     let image = item.image.as_ref().map(|image| format!(
         "<img class=\"content-embed-thumbnail\" src=\"{}\" alt=\"\" loading=\"lazy\" referrerpolicy=\"no-referrer\" />", encode_quoted_attribute(image)
     )).unwrap_or_default();

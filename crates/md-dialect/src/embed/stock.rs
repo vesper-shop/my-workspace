@@ -1,4 +1,4 @@
-use super::{Data, EmbedError, align, reject_unknown, required};
+use super::{Data, EmbedError, align, reject_unknown, required, unavailable};
 use html_escape::encode_quoted_attribute;
 use std::collections::HashMap;
 
@@ -17,7 +17,8 @@ pub(super) fn parse<'a>(
 pub(super) fn render(fields: HashMap<&str, &str>, data: &Data) -> Result<String, EmbedError> {
     let (code, align) = parse(fields)?;
     let stock = match data.stocks.get(&code) {
-        Some(stock) => stock,
+        Some(Ok(stock)) => stock,
+        Some(Err(error)) => return Ok(unavailable("stock", align, &code, None, error)),
         None => {
             return Err(EmbedError::MissingData {
                 kind: "stock",

@@ -228,21 +228,26 @@ Compiled embeds use restrained paper, outlines, shadows and accents. Alignment a
 cards or whole article lists: left/right cap width at 32rem and align to that edge, narrow centers
 the same bounded width, and wide fills the available container subject to type-specific caps.
 
-Twitter cards follow the Knowledge web card composition: avatar and author header, unclamped post
-body, responsive media, quoted post and creation date. Cards use semantic surfaces and borders,
-1.25rem padding, 1rem body text at 1.65 line height, and visible keyboard focus. Video shares the
-reader's playback controls. Narrow cards wrap within their container and reduced motion disables
-transitions. Unavailable posts retain a canonical source link and explanatory message. Ordinary
-link descriptions remain clamped.
+Twitter cards follow the Knowledge web card composition: avatar and author header with the X mark,
+post text clamped to 10.5em behind Show more, media grids of up to four items, a compact quoted
+post and creation date. Cards cap at 32rem, use semantic surfaces and borders, and show visible
+keyboard focus. A single image keeps its aspect ratio within 22rem height. Video shares the
+reader's playback controls. Reduced motion disables transitions. Unavailable posts retain a
+canonical source link and explanatory message. Ordinary link descriptions remain clamped.
 
-Telegram cards reuse the Twitter layout and add view counts. Callouts use a semantic-colour left
-border on a muted surface. Galleries scroll 2–6 images as cards and grid 7+; blurred figures offer
-a Show/Hide toggle.
+Telegram cards reuse the Twitter layout with the Telegram mark and add view counts. Callouts use a
+semantic-colour left border on a muted surface. Galleries stack 2–6 images as a card deck that
+turns on click with previous/next controls, and grid 7+ images into a 3×3 square grid whose ninth
+cell shows the remaining count. Double-clicking the stack, or clicking a grid or single image,
+opens a modal lightbox with arrow-key, swipe and button navigation. Blurred figures stay covered
+by a Show image overlay, then offer Hide image; covered images are skipped by the lightbox.
 
 Attributed quotes preserve multiline text with a source footer. Git diffs use a keyboard-scrollable
 code region, visible plus/minus markers and semantic success/error colors; headers remain muted.
-Annotations retain the sentence with a semantic-color highlight and a visible note below it. The
-note has a matching border and may link to a source; text wraps without script-driven positioning.
+Annotations follow the Knowledge web style: the sentence keeps a translucent semantic-colour
+highlight and the note sits below in a handwritten face, with a measured curved arrow pointing at the
+mark. The note may link to a source. Mermaid diagrams use the theme's semantic colours and follow
+light and dark mode.
 
 Audio and video use responsive native controls, optional captions and video posters, and never
 autoplay. Videos without a poster request an opening-frame preview; playback starts with Play.

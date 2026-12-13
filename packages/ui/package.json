@@ -23,6 +23,6 @@
     "@my-workspace/tsconfig": "workspace:*",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "svelte": "5.60.2",
-    "svelte-check": "4.7.9"
+    "svelte-check": "4.8.0"
   }
 }

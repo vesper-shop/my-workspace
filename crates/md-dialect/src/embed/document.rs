@@ -61,10 +61,10 @@ pub(super) fn render(kind: &str, source: &str) -> Result<String, EmbedError> {
                 "<a href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\">{note}</a>",
                 source_url(value)?
             ),
-            None => note.into_owned(),
+            None => format!("<span>{note}</span>"),
         };
         return Ok(format!(
-            "<figure class=\"content-embed content-embed-annotation content-embed-{align} annotation-{color}\"><p>{}<mark>{}</mark>{}</p><figcaption>{note}</figcaption></figure>\n",
+            "<figure class=\"content-embed content-embed-annotation content-embed-{align} annotation-anchor annotation-{color}\"><p>{}<mark class=\"annotation-mark\">{}</mark>{}</p><figcaption class=\"annotation-note\"><svg viewBox=\"0 0 44 30\" aria-hidden=\"true\"><path d=\"\"/></svg>{note}</figcaption></figure>\n",
             encode_quoted_attribute(&body[..start]),
             encode_quoted_attribute(mark),
             encode_quoted_attribute(&body[start + mark.len()..])

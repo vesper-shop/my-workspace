@@ -432,6 +432,9 @@ fn write_callout_start(output: &mut Vec<Event<'_>>, callout: &Callout<'_>) {
     output.push(Event::Html(html.into()));
 }
 
+const STACK_LIMIT: usize = 6;
+const GRID_LIMIT: usize = 9;
+
 struct Figure {
     src: String,
     alt: String,
@@ -456,14 +459,26 @@ fn images(events: Vec<Event<'_>>) -> Vec<Event<'_>> {
             index += 1;
             continue;
         }
-        let layout = match figures.len() {
+        let count = figures.len();
+        let layout = match count {
             1 => "single",
-            2..=6 => "stack",
+            2..=STACK_LIMIT => "stack",
             _ => "grid",
         };
-        let mut html = format!("<div class=\"image-gallery\" data-layout=\"{layout}\">");
-        for figure in figures {
+        let mut html = format!(
+            "<div class=\"image-gallery\" data-layout=\"{layout}\" data-count=\"{count}\">"
+        );
+        for (position, figure) in figures.into_iter().enumerate() {
+            html.push_str("<div class=\"image-gallery-cell\"");
+            if layout == "stack" {
+                write!(html, " data-depth=\"{}\"", position.min(3)).unwrap();
+            }
+            if layout == "grid" && position + 1 == GRID_LIMIT && count > GRID_LIMIT {
+                write!(html, " data-more=\"+{}\"", count - GRID_LIMIT).unwrap();
+            }
+            html.push('>');
             write_figure(&mut html, figure);
+            html.push_str("</div>");
         }
         html.push_str("</div>\n");
         output.push(Event::Html(html.into()));
@@ -537,11 +552,10 @@ fn figure(src: String, alt: &str, title: String) -> Figure {
 }
 
 fn write_figure(html: &mut String, figure: Figure) {
-    html.push_str("<figure class=\"markdown-figure\"");
     if figure.blur {
-        html.push_str(" data-blur=\"true\"><label class=\"markdown-figure-reveal\"><input type=\"checkbox\" /><span>Show image</span><span>Hide image</span></label>");
+        html.push_str("<label class=\"image-gallery-reveal\"><input type=\"checkbox\" /><span>Show image</span><span>Hide image</span></label><figure class=\"markdown-figure\" data-blur=\"true\">");
     } else {
-        html.push('>');
+        html.push_str("<figure class=\"markdown-figure\">");
     }
     write!(
         html,

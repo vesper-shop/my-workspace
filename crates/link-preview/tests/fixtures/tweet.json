@@ -12,7 +12,8 @@
     {
       "type": "photo",
       "media_url_https": "https://pbs.twimg.com/media/example.jpg",
-      "ext_alt_text": "Landscape"
+      "ext_alt_text": "Landscape",
+      "original_info": { "width": 1600, "height": 900 }
     }
   ],
   "quoted_tweet": {

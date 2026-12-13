@@ -1,4 +1,4 @@
-use futures_util::stream::{self, StreamExt, TryStreamExt};
+use futures_util::stream::{self, StreamExt};
 use md_dialect::{ArticleMetadata, EmbedError, embed};
 use std::collections::HashMap;
 
@@ -14,21 +14,19 @@ pub(crate) async fn read(
         ..embed::Data::default()
     };
     data.repositories = stream::iter(references.repositories.into_iter().map(|repo| async move {
-        let snapshot = github::read_repository(&repo).await?;
-        Ok::<_, String>((repo, snapshot))
+        let snapshot = github::read_repository(&repo).await;
+        (repo, snapshot)
     }))
     .buffer_unordered(CONCURRENCY)
-    .try_collect()
-    .await
-    .map_err(EmbedError::Data)?;
+    .collect()
+    .await;
     data.links = stream::iter(references.links.into_iter().map(|url| async move {
-        let metadata = link_preview::read(&url).await?;
-        Ok::<_, String>((url, metadata))
+        let metadata = link_preview::read(&url).await;
+        (url, metadata)
     }))
     .buffer_unordered(CONCURRENCY)
-    .try_collect()
-    .await
-    .map_err(EmbedError::Data)?;
+    .collect()
+    .await;
     data.tweets = stream::iter(references.tweets.into_iter().map(|url| async move {
         let post = link_preview::twitter::read(&url).await;
         (url, post)
@@ -45,14 +43,20 @@ pub(crate) async fn read(
         .collect()
         .await;
     if !references.stocks.is_empty() {
-        let report = market_data::stocks::read(references.stocks.into_iter().collect())
-            .await
-            .map_err(EmbedError::Data)?;
-        if let Some(failure) = report.failures.into_iter().next() {
-            return Err(EmbedError::Data(failure.message));
-        }
-        for stock in report.stocks {
-            data.stocks.insert(stock.symbol.clone(), stock);
+        match market_data::stocks::read(references.stocks.iter().cloned().collect()).await {
+            Ok(report) => {
+                for stock in report.stocks {
+                    data.stocks.insert(stock.symbol.clone(), Ok(stock));
+                }
+                for failure in report.failures {
+                    data.stocks.insert(failure.symbol, Err(failure.message));
+                }
+            }
+            Err(error) => {
+                for symbol in references.stocks {
+                    data.stocks.insert(symbol, Err(error.clone()));
+                }
+            }
         }
     }
     Ok(data)

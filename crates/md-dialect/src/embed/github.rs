@@ -1,4 +1,4 @@
-use super::{Data, EmbedError, align, reject_unknown, required};
+use super::{Data, EmbedError, align, reject_unknown, required, unavailable};
 use html_escape::encode_quoted_attribute;
 use std::collections::HashMap;
 
@@ -17,7 +17,11 @@ pub(super) fn parse<'a>(
 pub(super) fn render(fields: HashMap<&str, &str>, data: &Data) -> Result<String, EmbedError> {
     let (repo, align) = parse(fields)?;
     let item = match data.repositories.get(repo) {
-        Some(item) => item,
+        Some(Ok(item)) => item,
+        Some(Err(error)) => {
+            let href = format!("https://github.com/{repo}");
+            return Ok(unavailable("github", align, repo, Some(&href), error));
+        }
         None => {
             return Err(EmbedError::MissingData {
                 kind: "github",

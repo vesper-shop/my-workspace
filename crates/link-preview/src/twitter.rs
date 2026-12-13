@@ -59,7 +59,14 @@ pub struct Author {
 pub struct Media {
     pub media_url_https: String,
     pub ext_alt_text: Option<String>,
+    pub original_info: Option<Size>,
     pub video_info: Option<Video>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Size {
+    pub width: u32,
+    pub height: u32,
 }
 
 #[derive(Debug, Deserialize)]

@@ -33,11 +33,11 @@ const STORYBOARD: &str = "embed:storyboard";
 /// Resolved provider snapshots used by embed rendering. Fields remain provider-owned.
 #[derive(Default)]
 pub struct Data {
-    pub repositories: HashMap<String, ::github::RepositorySnapshot>,
-    pub links: HashMap<String, link_preview::LinkMetadata>,
+    pub repositories: HashMap<String, Result<::github::RepositorySnapshot, String>>,
+    pub links: HashMap<String, Result<link_preview::LinkMetadata, String>>,
     pub tweets: HashMap<String, Result<link_preview::twitter::Post, String>>,
     pub telegram_posts: HashMap<String, Result<link_preview::telegram::Post, String>>,
-    pub stocks: HashMap<String, market_data::stocks::StockSeries>,
+    pub stocks: HashMap<String, Result<market_data::stocks::StockSeries, String>>,
     pub articles: HashMap<String, ArticleMetadata>,
 }
 
@@ -278,6 +278,23 @@ pub(crate) fn is_web_url(url: &url::Url) -> bool {
         && url.host_str().is_some()
         && url.username().is_empty()
         && url.password().is_none()
+}
+
+fn unavailable(kind: &str, align: &str, label: &str, href: Option<&str>, message: &str) -> String {
+    let label = html_escape::encode_text(label);
+    let target = href.map_or_else(
+        || format!("<strong>{label}</strong>"),
+        |href| {
+            format!(
+                "<a href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>{label}</strong></a>",
+                html_escape::encode_quoted_attribute(href)
+            )
+        },
+    );
+    format!(
+        "<aside class=\"content-embed content-embed-{kind} content-embed-{align}\">{target}<p class=\"content-embed-error\" role=\"status\">{}</p></aside>\n",
+        html_escape::encode_text(message)
+    )
 }
 
 fn unquote(value: &str) -> &str {

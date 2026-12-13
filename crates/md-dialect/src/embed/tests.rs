@@ -17,6 +17,12 @@ fn twitter_cards() {
     assert!(html.contains("tweet-header"));
     assert!(html.contains("Landscape"));
     assert!(html.contains("tweet-quote"));
+    assert!(html.contains("<div class=\"tweet-media\" data-count=\"1\">"));
+    assert!(html.contains("alt=\"Landscape\" width=\"1600\" height=\"900\""));
+    assert!(html.contains("<div class=\"post-text\"><p class=\"tweet-body post-text-content\""));
+    assert!(html.contains("aria-label=\"View post on X\"><svg viewBox=\"0 0 24 24\""));
+    assert_eq!(html.matches("tweet-brand").count(), 1);
+    assert_eq!(html.matches("tweet-date").count(), 1);
     assert!(html.contains("Sep 25, 2026"));
     assert!(html.contains("&lt;Alice&gt;"));
     assert!(html.contains("hello &amp; world\nnext"));
@@ -79,6 +85,8 @@ fn telegram_cards() {
     assert!(html.contains("06:48 UTC · Jun 30, 2024"));
     assert!(html.contains("3.9K views"));
     assert!(html.contains("cdn.example.org/photo.jpg"));
+    assert!(html.contains("<div class=\"tweet-media\" data-count=\"1\">"));
+    assert!(html.contains("aria-label=\"View post on Telegram\"><svg"));
     data.telegram_posts.insert(
         url.to_owned(),
         Err("Telegram post is unavailable".to_owned()),
@@ -103,9 +111,9 @@ fn twitter_media() {
     ))
     .unwrap();
     post.text = "😀 <script> https://example.com".to_owned();
-    post.display_text_range = [0, post.text.chars().count()];
+    post.display_text_range = [0, post.text.encode_utf16().count()];
     post.entities.urls.push(link_preview::twitter::Link {
-        indices: [11, post.text.chars().count()],
+        indices: [12, post.text.encode_utf16().count()],
         expanded_url: "https://example.com".to_owned(),
         display_url: "example.com".to_owned(),
     });
@@ -133,7 +141,11 @@ fn twitter_media() {
         .unwrap()
         .user
         .profile_image_url_https = "javascript:alert(1)".to_owned();
-    assert!(render(TWITTER, "url: https://x.com/example/status/12345", &data).is_err());
+    let html = render(TWITTER, "url: https://x.com/example/status/12345", &data)
+        .unwrap()
+        .unwrap();
+    assert!(html.contains("role=\"status\">Twitter preview contains an invalid media URL</p>"));
+    assert!(!html.contains("javascript:"));
 }
 
 #[test]
@@ -144,9 +156,12 @@ fn twitter_entities() {
     .unwrap();
     let prefix = "😀 A &amp; B &lt;script&gt; &#x27; &amp;lt; ";
     post.text = format!("{prefix}https://t.co/example");
-    post.display_text_range = [0, post.text.chars().count()];
+    post.display_text_range = [0, post.text.encode_utf16().count()];
     post.entities.urls.push(link_preview::twitter::Link {
-        indices: [prefix.chars().count(), post.text.chars().count()],
+        indices: [
+            prefix.encode_utf16().count(),
+            post.text.encode_utf16().count(),
+        ],
         expanded_url: "https://example.com".to_owned(),
         display_url: "example.com".to_owned(),
     });
@@ -167,11 +182,46 @@ fn twitter_entities() {
 }
 
 #[test]
+fn twitter_text_ranges_count_utf16_units() {
+    let mut post: link_preview::twitter::Post = serde_json::from_str(include_str!(
+        "../../../link-preview/tests/fixtures/tweet.json"
+    ))
+    .unwrap();
+    post.text = "一路绿灯了🫠 #开源".to_owned();
+    post.display_text_range = [0, post.text.encode_utf16().count()];
+    post.entities.hashtags.push(link_preview::twitter::Hashtag {
+        indices: [8, 11],
+        text: "开源".to_owned(),
+    });
+    let mut data = Data::default();
+    data.tweets
+        .insert("https://x.com/example/status/12345".to_owned(), Ok(post));
+    let html = render(TWITTER, "url: https://x.com/example/status/12345", &data)
+        .unwrap()
+        .unwrap();
+    assert!(html.contains("一路绿灯了🫠 <a href=\"https://x.com/hashtag/%E5%BC%80%E6%BA%90\""));
+    assert!(html.contains(">#开源</a></p>"));
+
+    let post = data
+        .tweets
+        .get_mut("https://x.com/example/status/12345")
+        .unwrap()
+        .as_mut()
+        .unwrap();
+    post.display_text_range = [0, 6];
+    let html = render(TWITTER, "url: https://x.com/example/status/12345", &data)
+        .unwrap()
+        .unwrap();
+    assert!(html.contains("role=\"status\">Twitter preview contains an invalid text range</p>"));
+    assert!(html.contains("<a href=\"https://x.com/example/status/12345\""));
+}
+
+#[test]
 fn renders_repository_data() {
     let mut data = Data::default();
     data.repositories.insert(
         "canmi21/seam".to_owned(),
-        ::github::RepositorySnapshot {
+        Ok(::github::RepositorySnapshot {
             full_name: "canmi21/seam".to_owned(),
             description: "A typed seam".to_owned(),
             owner_avatar_url: "https://avatars.example/canmi21".to_owned(),
@@ -182,7 +232,7 @@ fn renders_repository_data() {
             default_branch: "main".to_owned(),
             updated_at: "2026-09-01T00:00:00Z".to_owned(),
             url: "https://github.com/canmi21/seam".to_owned(),
-        },
+        }),
     );
     let html = render(GITHUB, "repo: canmi21/seam\nalign: left", &data)
         .expect("valid repository embed")
@@ -190,6 +240,15 @@ fn renders_repository_data() {
     assert!(html.contains("content-embed-left"));
     assert!(html.contains(">21</span>"));
     assert!(html.contains(">2</span>"));
+    data.repositories.insert(
+        "canmi21/seam".to_owned(),
+        Err("GitHub rate limit <exceeded>".to_owned()),
+    );
+    let html = render(GITHUB, "repo: canmi21/seam", &data)
+        .unwrap()
+        .unwrap();
+    assert!(html.contains("<a href=\"https://github.com/canmi21/seam\""));
+    assert!(html.contains("role=\"status\">GitHub rate limit &lt;exceeded&gt;</p>"));
 }
 
 #[test]
@@ -197,7 +256,7 @@ fn renders_stock_chart() {
     let mut data = Data::default();
     data.stocks.insert(
         "AAPL".to_owned(),
-        market_data::stocks::StockSeries {
+        Ok(market_data::stocks::StockSeries {
             symbol: "AAPL".to_owned(),
             name: "Apple Inc.".to_owned(),
             currency: "USD".to_owned(),
@@ -219,7 +278,7 @@ fn renders_stock_chart() {
                     close: 231.4,
                 },
             ],
-        },
+        }),
     );
     let html = render(STOCK, "code: AAPL\nalign: right", &data)
         .expect("valid stock embed")
@@ -228,6 +287,12 @@ fn renders_stock_chart() {
     assert!(html.contains("class=\"content-stock-area\""));
     assert!(html.contains(" C"));
     assert!(html.contains("<circle class=\"content-stock-end\""));
+    data.stocks
+        .insert("AAPL".to_owned(), Err("market closed".to_owned()));
+    let html = render(STOCK, "code: AAPL", &data).unwrap().unwrap();
+    assert!(html.contains(
+        "<strong>AAPL</strong><p class=\"content-embed-error\" role=\"status\">market closed</p>"
+    ));
 }
 
 #[test]
@@ -235,13 +300,13 @@ fn renders_link_cards() {
     let mut data = Data::default();
     data.links.insert(
         "https://example.com".to_owned(),
-        link_preview::LinkMetadata {
+        Ok(link_preview::LinkMetadata {
             url: "https://example.com/?a=1&b=2".to_owned(),
             title: "<script>alert(1)</script>".to_owned(),
             description: "A & B".to_owned(),
             site_name: "Example".to_owned(),
             image: None,
-        },
+        }),
     );
     let html = render(LINK, "url: https://example.com\nalign: left", &data)
         .unwrap()
@@ -666,7 +731,9 @@ fn validates_annotations() {
     let html = render("embed:annotation", source, &Data::default())
         .unwrap()
         .unwrap();
-    assert!(html.contains("我的博客坚持<mark>内容优先</mark>。"));
+    assert!(html.contains("我的博客坚持<mark class=\"annotation-mark\">内容优先</mark>。"));
+    assert!(html.contains("annotation-anchor annotation-red"));
+    assert!(html.contains("<figcaption class=\"annotation-note\"><svg viewBox=\"0 0 44 30\" aria-hidden=\"true\"><path d=\"\"/></svg><a href="));
     assert!(html.contains("&lt;说明&gt;</a>"));
     for source in [
         "mark: aa\nnote: note\n---\naaa",

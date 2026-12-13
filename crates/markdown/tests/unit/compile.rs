@@ -379,7 +379,11 @@ async fn bare_embed_examples() {
     let knowledge = knowledge::compile(source, HashMap::new()).await.unwrap();
     assert!(knowledge.html.contains("language-markdown"));
     assert!(knowledge.html.contains("```embed:github"));
-    assert!(knowledge.html.contains("Live <mark>text</mark>."));
+    assert!(
+        knowledge
+            .html
+            .contains("Live <mark class=\"annotation-mark\">text</mark>.")
+    );
     assert!(
         md_dialect::article_urls(
             "```\n```embed:article\nhttps://knowledge.you-find.me/articles/example\n```\n```"
@@ -484,13 +488,41 @@ fn image_galleries() {
     .unwrap()
     .html;
 
-    assert!(html.contains("<div class=\"image-gallery\" data-layout=\"stack\"><figure class=\"markdown-figure\"><img src=\"https://example.com/a.png\" alt=\"Cat\" title=\"A cat\" width=\"300\" height=\"200\""));
+    assert!(html.contains("<div class=\"image-gallery\" data-layout=\"stack\" data-count=\"3\"><div class=\"image-gallery-cell\" data-depth=\"0\"><figure class=\"markdown-figure\"><img src=\"https://example.com/a.png\" alt=\"Cat\" title=\"A cat\" width=\"300\" height=\"200\""));
     assert!(html.contains("<figcaption>A cat</figcaption>"));
-    assert!(html.contains("<figure class=\"markdown-figure\" data-blur=\"true\"><label class=\"markdown-figure-reveal\">"));
+    assert!(html.contains("<div class=\"image-gallery-cell\" data-depth=\"1\"><label class=\"image-gallery-reveal\"><input type=\"checkbox\" />"));
+    assert!(html.contains("</label><figure class=\"markdown-figure\" data-blur=\"true\">"));
     assert!(html.contains("<figcaption>Dog</figcaption>"));
     assert!(html.contains("alt=\"\" width=\"120\""));
     assert!(html.contains("alt=\"inline|50\""));
     assert!(html.contains(
-        "data-layout=\"single\"><figure class=\"markdown-figure\"><img src=\"\" alt=\"Solo\""
+        "data-layout=\"single\" data-count=\"1\"><div class=\"image-gallery-cell\"><figure class=\"markdown-figure\"><img src=\"\" alt=\"Solo\""
     ));
+
+    let grid = (0..11)
+        .map(|index| format!("![{index}](https://example.com/{index}.png)"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let html = compile_without_data(&grid).unwrap().html;
+    assert!(html.contains("data-layout=\"grid\" data-count=\"11\""));
+    assert_eq!(html.matches("data-more=").count(), 1);
+    assert!(html.contains("<div class=\"image-gallery-cell\" data-more=\"+2\"><figure class=\"markdown-figure\"><img src=\"https://example.com/8.png\""));
+    assert!(!html.contains("data-depth"));
+}
+
+#[test]
+fn provider_failures_stay_inside_their_card() {
+    let mut data = embed::Data::default();
+    data.links.insert(
+        "https://example.com/slow".to_owned(),
+        Err("request timed out".to_owned()),
+    );
+    let html = knowledge::compile_with(
+        "```embed:link\nurl: https://example.com/slow\n```\n\n```embed:annotation\nmark: kept\nnote: note\n---\nStill kept.\n```",
+        &data,
+    )
+    .unwrap()
+    .html;
+    assert!(html.contains("role=\"status\">request timed out</p>"));
+    assert!(html.contains("<mark class=\"annotation-mark\">kept</mark>"));
 }
