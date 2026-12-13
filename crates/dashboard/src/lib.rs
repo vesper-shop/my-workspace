@@ -62,6 +62,7 @@ pub enum Widget {
     DeepSeek,
     CherryIn,
     TokenFlux,
+    CommandCode,
     DimAgent,
     Quotation,
     Game {
@@ -95,6 +96,7 @@ pub enum Provider {
     Grok,
     Copilot,
     TokenFlux,
+    CommandCode,
     DimAgent,
 }
 
@@ -199,6 +201,7 @@ impl Layout {
                 Widget::DeepSeek => "deep-seek".to_owned(),
                 Widget::CherryIn => "cherry-in".to_owned(),
                 Widget::TokenFlux => "token-flux".to_owned(),
+                Widget::CommandCode => "command-code".to_owned(),
                 Widget::DimAgent => "dim-agent".to_owned(),
                 Widget::Quotation => "quotation".to_owned(),
                 Widget::Game { game } => format!("game-{}", game.key()),
@@ -451,6 +454,7 @@ impl Layout {
                     | (Provider::Grok, Widget::Grok)
                     | (Provider::Copilot, Widget::Copilot)
                     | (Provider::TokenFlux, Widget::TokenFlux)
+                    | (Provider::CommandCode, Widget::CommandCode)
                     | (Provider::DimAgent, Widget::DimAgent)
             )
         })

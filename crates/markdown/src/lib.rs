@@ -1,3 +1,4 @@
+mod dialect;
 pub mod knowledge;
 mod providers;
 
@@ -35,7 +36,13 @@ pub fn source_spans(source: &str) -> Vec<MarkdownSpan> {
             } else {
                 false
             };
+            // Milkdown escapes `[`, which would silently turn a callout into a quote.
+            let callout = matches!(event, Event::Start(Tag::BlockQuote(_)))
+                && source[range.clone()]
+                    .trim_start_matches(['>', ' ', '\t'])
+                    .starts_with("[!");
             (shortcode
+                || callout
                 || matches!(
                     event,
                     Event::InlineMath(_)

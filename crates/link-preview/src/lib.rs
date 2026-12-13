@@ -1,3 +1,4 @@
+pub mod telegram;
 pub mod twitter;
 
 use dom_query::Document;

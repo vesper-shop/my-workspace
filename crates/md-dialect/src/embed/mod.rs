@@ -9,6 +9,7 @@ mod media;
 mod stock;
 mod storyboard;
 mod style;
+mod telegram;
 #[cfg(test)]
 mod tests;
 mod twitter;
@@ -19,6 +20,7 @@ use std::collections::{HashMap, HashSet};
 const GITHUB: &str = "embed:github";
 const ARTICLE: &str = "embed:article";
 const TWITTER: &str = "embed:twitter";
+const TELEGRAM: &str = "embed:telegram";
 const LINK: &str = "embed:link";
 const MEDIA: &str = "embed:media";
 const ANNOTATION: &str = "embed:annotation";
@@ -34,6 +36,7 @@ pub struct Data {
     pub repositories: HashMap<String, ::github::RepositorySnapshot>,
     pub links: HashMap<String, link_preview::LinkMetadata>,
     pub tweets: HashMap<String, Result<link_preview::twitter::Post, String>>,
+    pub telegram_posts: HashMap<String, Result<link_preview::telegram::Post, String>>,
     pub stocks: HashMap<String, market_data::stocks::StockSeries>,
     pub articles: HashMap<String, ArticleMetadata>,
 }
@@ -145,6 +148,7 @@ pub struct References {
     pub repositories: HashSet<String>,
     pub links: HashSet<String>,
     pub tweets: HashSet<String>,
+    pub telegram_posts: HashSet<String>,
     pub stocks: HashSet<String>,
 }
 
@@ -165,6 +169,10 @@ pub fn references(source: &str) -> Result<References, EmbedError> {
             TWITTER => {
                 let (url, _) = twitter::parse(fields(&language, &source)?)?;
                 references.tweets.insert(url);
+            }
+            TELEGRAM => {
+                let (url, _) = telegram::parse(fields(&language, &source)?)?;
+                references.telegram_posts.insert(url);
             }
             STOCK => {
                 let parsed = fields(&language, &source)?;
@@ -209,6 +217,7 @@ pub fn render(language: &str, source: &str, data: &Data) -> Result<Option<String
         GITHUB => github::render(fields(language, source)?, data).map(Some),
         ARTICLE => article::render_source(source, data).map(Some),
         TWITTER => twitter::render(fields(language, source)?, data).map(Some),
+        TELEGRAM => telegram::render(fields(language, source)?, data).map(Some),
         LINK => link::render(fields(language, source)?, data).map(Some),
         ANNOTATION | QUOTE | DIFF => document::render(language, source).map(Some),
         MEDIA => media::render(fields(language, source)?).map(Some),

@@ -12,7 +12,7 @@ use dashboard::{Layout, Provider, Widget};
 use market_data::{exchange, stocks};
 
 const EVENT: &str = "dashboard-source-updated";
-const SOURCE_COUNT: usize = 18;
+const SOURCE_COUNT: usize = 19;
 
 #[derive(Clone, Copy, Debug)]
 #[repr(usize)]
@@ -27,6 +27,7 @@ enum Source {
     DeepSeek,
     CherryIn,
     TokenFlux,
+    CommandCode,
     DimAgent,
     Weather,
     Stocks,
@@ -49,6 +50,7 @@ impl Source {
         Self::DeepSeek,
         Self::CherryIn,
         Self::TokenFlux,
+        Self::CommandCode,
         Self::DimAgent,
         Self::Weather,
         Self::Stocks,
@@ -73,6 +75,7 @@ enum DashboardEvent {
     DeepSeek(CommandResponse<Option<useage::deepseek::DeepSeekBalance>>),
     CherryIn(CommandResponse<Option<useage::cherryin::CherryInBalance>>),
     TokenFlux(CommandResponse<Option<useage::tokenflux::TokenFluxUsage>>),
+    CommandCode(CommandResponse<Option<useage::commandcode::CommandCodeUsage>>),
     DimAgent(CommandResponse<Option<useage::dimagent::DimAgentUsage>>),
     Weather(Box<CommandResponse<weather::WeatherReport>>),
     Stocks(Box<CommandResponse<stocks::StockReport>>),
@@ -155,6 +158,14 @@ impl DashboardEvent {
                     source,
                     provider(Provider::TokenFlux),
                     useage::tokenflux::read(),
+                )
+                .await,
+            ),
+            Source::CommandCode => Self::CommandCode(
+                optional(
+                    source,
+                    provider(Provider::CommandCode),
+                    useage::commandcode::read(),
                 )
                 .await,
             ),
@@ -312,6 +323,7 @@ fn island_sources(widget: &Widget) -> Vec<Source> {
         Widget::DeepSeek => vec![Source::DeepSeek],
         Widget::CherryIn => vec![Source::CherryIn],
         Widget::TokenFlux => vec![Source::TokenFlux],
+        Widget::CommandCode => vec![Source::CommandCode],
         Widget::DimAgent => vec![Source::DimAgent],
         Widget::Quotation => vec![Source::Quotation],
         // Todo is read through its own session; game panels own their initial read.
@@ -449,6 +461,7 @@ pub(crate) fn set_dashboard_active(
                     Source::DeepSeek,
                     Source::CherryIn,
                     Source::TokenFlux,
+                    Source::CommandCode,
                     Source::DimAgent,
                     Source::ServiceStatus,
                 ],

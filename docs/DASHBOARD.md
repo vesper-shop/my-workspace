@@ -183,17 +183,18 @@ request URLs that can contain session tokens.
 
 `crates/useage` owns account usage and balance integrations; the spelling is intentional.
 
-| Module         | Source and authentication                                     |
-| -------------- | ------------------------------------------------------------- |
-| `codex.rs`     | Local `codex app-server --stdio`; existing Codex login        |
-| `claude.rs`    | Anthropic usage endpoint; existing Claude Code OAuth          |
-| `copilot.rs`   | `gh api /copilot_internal/user`; existing GitHub CLI login    |
-| `grok.rs`      | Official Grok runtime billing JSON-RPC; existing device login |
-| `opencode.rs`  | `opencode.ai/zen/go/v1/usage`; pi `opencode-go` API key       |
-| `deepseek.rs`  | `api.deepseek.com/user/balance`; pi `deepseek` API key        |
-| `cherryin.rs`  | CherryIN balance API; existing Cherry Studio OAuth            |
-| `tokenflux.rs` | `tokenflux.dev/v1/usage`; pi `tokenflux` API key              |
-| `dimagent.rs`  | Local `dim usage --json`; DimAgent Desktop or CLI login       |
+| Module           | Source and authentication                                         |
+| ---------------- | ----------------------------------------------------------------- |
+| `codex.rs`       | Local `codex app-server --stdio`; existing Codex login            |
+| `claude.rs`      | Anthropic usage endpoint; existing Claude Code OAuth              |
+| `copilot.rs`     | `gh api /copilot_internal/user`; existing GitHub CLI login        |
+| `grok.rs`        | Official Grok runtime billing JSON-RPC; existing device login     |
+| `opencode.rs`    | `opencode.ai/zen/go/v1/usage`; pi `opencode-go` API key           |
+| `deepseek.rs`    | `api.deepseek.com/user/balance`; pi `deepseek` API key            |
+| `cherryin.rs`    | CherryIN balance API; existing Cherry Studio OAuth                |
+| `tokenflux.rs`   | `tokenflux.dev/v1/usage`; pi `tokenflux` API key                  |
+| `commandcode.rs` | `api.commandcode.ai/v1/billing/credits`; pi `commandcode` API key |
+| `dimagent.rs`    | Local `dim usage --json`; DimAgent Desktop or CLI login           |
 
 Codex, Grok, Copilot, and DimAgent coalesce requests and cache success and failure for five
 minutes; cancelled reads are not cached. CLI path overrides are `CODEX_BINARY`, `GROK_BINARY`,
@@ -226,6 +227,11 @@ Claude reports missing credentials as signed out. Keychain access failures, unre
 OAuth data and expired tokens remain explicit errors. Claude Code owns token renewal; Vesper does not
 refresh or write its credentials. An expired token requires renewal in Claude Code before retrying.
 Like the other subscription providers, reads and failures such as HTTP 429 are cached for five minutes.
+
+### Command Code
+
+The credits endpoint is undocumented (taken from the CLI's `/usage`). The card shows remaining USD
+in the five-hour and weekly windows plus total credits, and keeps the last data on failed refreshes.
 
 ### TokenFlux and DimAgent
 

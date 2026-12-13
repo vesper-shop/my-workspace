@@ -196,6 +196,27 @@ export interface TokenFluxUsage {
 	};
 }
 
+export interface CommandCodeUsage {
+	credits: {
+		monthlyCredits: number;
+		purchasedCredits: number;
+		freeCredits: number;
+	};
+	windowLimits: {
+		limited: boolean;
+		fiveHour: CommandCodeUsageWindow | null;
+		weekly: CommandCodeUsageWindow | null;
+	};
+}
+
+export interface CommandCodeUsageWindow {
+	used: number;
+	cap: number;
+	exceeded: boolean;
+	/** Unix timestamp in milliseconds. */
+	resetAt: number;
+}
+
 export interface TokenFluxUsageWindow {
 	actualCost: number;
 	cacheCreationTokens: number;
@@ -356,6 +377,7 @@ export interface DashboardState {
 	deepSeek: QueryState<DeepSeekBalance>;
 	cherryIn: QueryState<CherryInBalance>;
 	tokenFlux: QueryState<TokenFluxUsage>;
+	commandCode: QueryState<CommandCodeUsage>;
 	dimAgent: QueryState<DimAgentUsage>;
 	weather: QueryState<WeatherReport>;
 	stocks: QueryState<StockReport>;
@@ -390,6 +412,7 @@ export type WidgetKind =
 	| "deepSeek"
 	| "cherryIn"
 	| "tokenFlux"
+	| "commandCode"
 	| "dimAgent"
 	| "quotation"
 	| "game"
@@ -429,6 +452,7 @@ export type DashboardEvent =
 	| { source: "deepSeek"; result: CommandResponse<DeepSeekBalance | null> }
 	| { source: "cherryIn"; result: CommandResponse<CherryInBalance | null> }
 	| { source: "tokenFlux"; result: CommandResponse<TokenFluxUsage | null> }
+	| { source: "commandCode"; result: CommandResponse<CommandCodeUsage | null> }
 	| { source: "dimAgent"; result: CommandResponse<DimAgentUsage | null> }
 	| { source: "weather"; result: CommandResponse<WeatherReport> }
 	| { source: "stocks"; result: CommandResponse<StockReport> }

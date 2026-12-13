@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { QueryState, CherryInBalance, ClaudeUsage, CodexUsage, CopilotQuota, CopilotUsage, DeepSeekBalance, DimAgentUsage, GrokUsage, OpenCodeUsage, RateLimitWindow, TokenFluxUsage } from "@/lib/contracts/dashboard";
+	import type { QueryState, CherryInBalance, ClaudeUsage, CodexUsage, CommandCodeUsage, CommandCodeUsageWindow, CopilotQuota, CopilotUsage, DeepSeekBalance, DimAgentUsage, GrokUsage, OpenCodeUsage, RateLimitWindow, TokenFluxUsage } from "@/lib/contracts/dashboard";
 
 	type RateWindow = { label: string; usedPercent: number; resetsAt: number | string | null };
 	type RateSection = { title: string; planType: string | null; windows: RateWindow[]; hasData: boolean; error: string | null };
@@ -13,6 +13,7 @@
 		| { provider: "deepSeek"; state: QueryState<DeepSeekBalance> }
 		| { provider: "cherryIn"; state: QueryState<CherryInBalance> }
 		| { provider: "tokenFlux"; state: QueryState<TokenFluxUsage> }
+		| { provider: "commandCode"; state: QueryState<CommandCodeUsage> }
 		| { provider: "dimAgent"; state: QueryState<DimAgentUsage> };
 
 	let source: Source = $props();
@@ -69,6 +70,19 @@
 			planName: usage.billing.planName,
 		};
 	});
+	let commandCodeMeters = $derived.by((): Array<{ label: string; percent: number; remaining: number; window: CommandCodeUsageWindow }> => {
+		if (source.provider !== "commandCode" || source.state.data === null) return [];
+		const limits = source.state.data.windowLimits;
+		const windows: Array<{ label: string; window: CommandCodeUsageWindow | null }> = [
+			{ label: "5 hours", window: limits.fiveHour },
+			{ label: "Weekly", window: limits.weekly },
+		];
+		return windows.flatMap(({ label, window }) => {
+			if (window === null || window.cap <= 0) return [];
+			const remaining = Math.max(0, window.cap - window.used);
+			return [{ label, percent: Math.max(0, Math.min(100, remaining / window.cap * 100)), remaining, window }];
+		});
+	});
 	let dimAgentMeter = $derived.by(() => {
 		if (source.provider !== "dimAgent" || source.state.data === null) return null;
 		const credits = source.state.data.credits;
@@ -103,6 +117,7 @@
 		if (value === "copilot") return "Copilot quota";
 		if (value === "deepSeek") return "DeepSeek balance";
 		if (value === "tokenFlux") return "TokenFlux usage";
+		if (value === "commandCode") return "Command Code usage";
 		if (value === "dimAgent") return "DimAgent credits";
 		return "Cherry balance";
 	}
@@ -193,6 +208,15 @@
 				{#if source.state.error !== null}<p role="alert">{source.state.error} Showing last successful data.</p>{/if}
 				{#if meters.length > 0}<div class="meter-list">{#each meters as meter (meter.label)}<div class="meter"><div><span>{meter.label}</span><strong>{percentFormatter.format(meter.percent)}%</strong></div><div class="progress" role="progressbar" aria-label={`TokenFlux ${meter.label} quota`} aria-valuenow={meter.percent} aria-valuemin="0" aria-valuemax="100"><span style:width={`${meter.percent}%`}></span></div><small>{usdFormatter.format(meter.remaining)} / {usdFormatter.format(meter.limit)} USD remaining</small></div>{/each}</div>{/if}
 				{#if balance !== null}<div class="account-balances"><div class="account-balance"><div><strong>{creditFormatter.format(balance.remaining)}</strong><span>{balance.unit}</span></div><small>Available balance</small></div></div>{/if}
+			{:else}<p>{loadingMessage(source.state.error)}</p>{/if}
+		{:else if source.provider === "commandCode"}
+			{@const commandCode = source.state.data}
+			<div class="provider-heading"><strong>Command Code</strong></div>
+			{#if commandCode !== null}
+				{@const credits = commandCode.credits}
+				{#if source.state.error !== null}<p role="alert">{source.state.error} Showing last successful data.</p>{/if}
+				{#if commandCodeMeters.length > 0}<div class="meter-list">{#each commandCodeMeters as meter (meter.label)}<div class="meter"><div><span>{meter.label}</span><strong>{percentFormatter.format(meter.percent)}%</strong></div><div class:limited={meter.window.exceeded} class="progress" role="progressbar" aria-label={`Command Code ${meter.label} quota`} aria-valuenow={meter.percent} aria-valuemin="0" aria-valuemax="100"><span style:width={`${meter.percent}%`}></span></div><small>{usdFormatter.format(meter.remaining)} / {usdFormatter.format(meter.window.cap)} left · {resetLabel(new Date(meter.window.resetAt).toISOString())}</small></div>{/each}</div>{/if}
+				<div class="account-balances"><div class="account-balance"><div><strong>{usdFormatter.format(credits.monthlyCredits + credits.purchasedCredits + credits.freeCredits)}</strong><span>USD</span></div><small>Monthly {usdFormatter.format(credits.monthlyCredits)}{#if credits.purchasedCredits > 0} · purchased {usdFormatter.format(credits.purchasedCredits)}{/if}{#if credits.freeCredits > 0} · free {usdFormatter.format(credits.freeCredits)}{/if}</small></div></div>
 			{:else}<p>{loadingMessage(source.state.error)}</p>{/if}
 		{:else if source.provider === "dimAgent"}
 			{@const dimAgent = source.state.data}

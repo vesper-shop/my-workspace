@@ -166,7 +166,7 @@ fn renders_knowledge() {
     assert!(
         output
             .html
-            .contains("<blockquote class=\"markdown-alert-note\">")
+            .contains("<div class=\"callout\" data-callout=\"note\" data-collapsible=\"false\">")
     );
     assert!(!output.html.contains("[!NOTE]"));
     assert!(
@@ -399,4 +399,98 @@ fn image_shortcodes() {
         assert!(article.html.contains("<code>:suzume5_01:</code>"));
         assert_eq!(article.toc[0].text, "Heading :suzume5_01:");
     }
+}
+
+#[test]
+fn callouts() {
+    let html = compile_without_data(
+        "> [!TIP]- Fold **this**\n> Hidden body\n>\n> More\n\n> [!qa] \n> Answer\n\n> [!unknown] Plain\n\n> [!NOTICE]+\n\n> Quote",
+    )
+    .unwrap()
+    .html;
+
+    assert!(html.contains(
+        "<details class=\"callout\" data-callout=\"tip\" data-collapsible=\"true\"><summary class=\"callout-title\"><span class=\"callout-title-text\">Fold <strong>this</strong></span></summary><div class=\"callout-content\">\n<p>Hidden body</p>\n<p>More</p>\n</div></details>"
+    ));
+    assert!(html.contains("data-callout=\"question\""));
+    assert!(html.contains("<span class=\"callout-title-text\">Question</span>"));
+    assert!(html.contains("<p>Answer</p>"));
+    assert!(html.contains("<blockquote>\n<p>[!unknown] Plain</p>"));
+    assert!(html.contains("data-callout=\"info\" data-collapsible=\"true\" open>"));
+    assert!(html.contains("<blockquote>\n<p>Quote</p>"));
+}
+
+#[test]
+fn details_blocks() {
+    let html = compile_without_data(
+        "<details open>\n<summary>More & less</summary>\n\nBody **text**\n\n</details>\n\n<details><summary>Inline</summary>a < b</details>\n\n<div onclick=\"x()\">raw</div>\n\n<details>\n\nUnclosed",
+    )
+    .unwrap()
+    .html;
+
+    assert!(html.contains("<details open>\n<summary>More &amp; less</summary>"));
+    assert!(html.contains("<p>Body <strong>text</strong></p>\n</details>"));
+    assert!(html.contains("&lt;details&gt;&lt;summary&gt;Inline"));
+    assert!(html.contains("&lt;div onclick=\"x()\"&gt;raw&lt;/div&gt;"));
+    assert!(html.ends_with("<p>Unclosed</p>\n</details>"));
+
+    let html = compile_without_data("<details>\n\nBody\n\n</details><b>x</b>\n\nAfter")
+        .unwrap()
+        .html;
+    assert!(html.contains("&lt;/details&gt;&lt;b&gt;x&lt;/b&gt;"));
+    assert!(html.ends_with("<p>After</p>\n</details>"));
+}
+
+#[test]
+fn highlights_and_comments() {
+    let output = compile_without_data(
+        "A ==bright **bold**== and =r=red== but == spaced == and `==code==`.\n\n%%hidden\nnote%%\n\nVisible %%inline%% text ==open\n\n## Title %%x%%",
+    )
+    .unwrap();
+    let html = output.html;
+
+    assert!(html.contains(
+        "<mark class=\"flexible-marker flexible-marker-default\">bright <strong>bold</strong></mark>"
+    ));
+    assert!(html.contains("<mark class=\"flexible-marker flexible-marker-red\">red</mark>"));
+    assert!(html.contains("== spaced =="));
+    assert!(html.contains("<code>==code==</code>"));
+    assert!(!html.contains("hidden"));
+    assert!(!html.contains("inline"));
+    assert!(html.contains("<p>Visible  text ==open</p>"));
+    assert_eq!(output.toc[0].text, "Title ");
+}
+
+#[test]
+fn heading_wikilinks() {
+    let html = compile_without_data(
+        "[[abc#Next Step|go]] [[abc#Next Step]] [[#Local Part]] [[#]] [[a b]]",
+    )
+    .unwrap()
+    .html;
+
+    assert!(html.contains("<a href=\"/articles/abc#next-step\">go</a>"));
+    assert!(html.contains("<a href=\"/articles/abc#next-step\">abc#Next Step</a>"));
+    assert!(html.contains("<a href=\"#local-part\">Local Part</a>"));
+    assert!(!html.contains("[[#]]") && !html.contains("href=\"#\""));
+    assert!(html.contains("<a href=\"/articles/a%20b\">a b</a>"));
+}
+
+#[test]
+fn image_galleries() {
+    let html = compile_without_data(
+        "![Cat|300x200](https://example.com/a.png \"A cat\")\n\n![Dog|blur](https://example.com/b.png)\n![|120](https://example.com/c.png)\n\nText ![inline|50](https://example.com/d.png)\n\n![Solo](javascript:x)",
+    )
+    .unwrap()
+    .html;
+
+    assert!(html.contains("<div class=\"image-gallery\" data-layout=\"stack\"><figure class=\"markdown-figure\"><img src=\"https://example.com/a.png\" alt=\"Cat\" title=\"A cat\" width=\"300\" height=\"200\""));
+    assert!(html.contains("<figcaption>A cat</figcaption>"));
+    assert!(html.contains("<figure class=\"markdown-figure\" data-blur=\"true\"><label class=\"markdown-figure-reveal\">"));
+    assert!(html.contains("<figcaption>Dog</figcaption>"));
+    assert!(html.contains("alt=\"\" width=\"120\""));
+    assert!(html.contains("alt=\"inline|50\""));
+    assert!(html.contains(
+        "data-layout=\"single\"><figure class=\"markdown-figure\"><img src=\"\" alt=\"Solo\""
+    ));
 }

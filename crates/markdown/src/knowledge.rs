@@ -1,4 +1,4 @@
-use pulldown_cmark::{CowStr, Event, HeadingLevel, LinkType, Options, Parser, Tag, TagEnd, html};
+use pulldown_cmark::{CowStr, Event, HeadingLevel, Options, Parser, Tag, TagEnd, html};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
@@ -44,18 +44,18 @@ pub async fn compile(
 /// This keeps the article readable when an optional embed provider is unavailable.
 pub fn fallback(source: &str) -> Compiled {
     let source = md_dialect::normalize_embed_examples(body(source));
-    let parsed: Vec<_> = Parser::new_ext(&source, options()).collect();
+    let parsed = crate::dialect::prose(Parser::new_ext(&source, options()).collect());
     let stats = reading_stats(&parsed);
     let events = parsed.into_iter().map(normalize).collect();
-    assemble(events, stats)
+    assemble(crate::dialect::presentation(events), stats)
 }
 
 pub(crate) fn compile_with(source: &str, data: &embed::Data) -> Result<Compiled, EmbedError> {
     let source = md_dialect::normalize_embed_examples(body(source));
-    let parsed: Vec<_> = Parser::new_ext(&source, options()).collect();
+    let parsed = crate::dialect::prose(Parser::new_ext(&source, options()).collect());
     let stats = reading_stats(&parsed);
     let events = render_embeds(parsed, data)?;
-    Ok(assemble(events, stats))
+    Ok(assemble(crate::dialect::presentation(events), stats))
 }
 
 fn assemble(events: Vec<Event<'_>>, stats: ReadingStats) -> Compiled {
@@ -222,20 +222,11 @@ pub fn body(source: &str) -> &str {
     source
 }
 
+/// `dialect::prose` has already turned disallowed raw HTML into text.
 fn normalize(event: Event<'_>) -> Event<'_> {
-    match crate::normalize(event, false) {
-        Event::Start(Tag::Link {
-            link_type: link_type @ LinkType::WikiLink { .. },
-            dest_url,
-            title,
-            id,
-        }) => Event::Start(Tag::Link {
-            link_type,
-            dest_url: format!("/articles/{dest_url}").into(),
-            title,
-            id,
-        }),
-        event => event,
+    match event {
+        Event::Html(_) | Event::InlineHtml(_) => event,
+        event => crate::normalize(event, false),
     }
 }
 
@@ -307,7 +298,7 @@ fn reading_stats(events: &[Event<'_>]) -> ReadingStats {
     }
 }
 
-fn heading_id(text: &str) -> String {
+pub(crate) fn heading_id(text: &str) -> String {
     let value = text
         .chars()
         .flat_map(char::to_lowercase)

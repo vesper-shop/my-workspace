@@ -61,6 +61,8 @@
 		<UsagePanel provider="cherryIn" state={session.dashboard.cherryIn} />
 	{:else if kind === "tokenFlux"}
 		<UsagePanel provider="tokenFlux" state={session.dashboard.tokenFlux} />
+	{:else if kind === "commandCode"}
+		<UsagePanel provider="commandCode" state={session.dashboard.commandCode} />
 	{:else if kind === "dimAgent"}
 		<UsagePanel provider="dimAgent" state={session.dashboard.dimAgent} />
 	{:else if kind === "quotation"}

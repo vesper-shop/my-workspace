@@ -235,6 +235,10 @@ reader's playback controls. Narrow cards wrap within their container and reduced
 transitions. Unavailable posts retain a canonical source link and explanatory message. Ordinary
 link descriptions remain clamped.
 
+Telegram cards reuse the Twitter layout and add view counts. Callouts use a semantic-colour left
+border on a muted surface. Galleries scroll 2–6 images as cards and grid 7+; blurred figures offer
+a Show/Hide toggle.
+
 Attributed quotes preserve multiline text with a source footer. Git diffs use a keyboard-scrollable
 code region, visible plus/minus markers and semantic success/error colors; headers remain muted.
 Annotations retain the sentence with a semantic-color highlight and a visible note below it. The

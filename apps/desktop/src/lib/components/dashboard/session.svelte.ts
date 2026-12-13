@@ -28,6 +28,7 @@ export function createDashboardSession(
 		deepSeek: { data: null, error: null, loading: false },
 		cherryIn: { data: null, error: null, loading: false },
 		tokenFlux: { data: null, error: null, loading: false },
+		commandCode: { data: null, error: null, loading: false },
 		dimAgent: { data: null, error: null, loading: false },
 		weather: { data: null, error: null, loading: false },
 		stocks: { data: null, error: null, loading: false },
@@ -293,6 +294,9 @@ export function createDashboardSession(
 					break;
 				case "tokenFlux":
 					applySource(dashboard.tokenFlux, update.result);
+					break;
+				case "commandCode":
+					applySource(dashboard.commandCode, update.result);
 					break;
 				case "dimAgent":
 					applySource(dashboard.dimAgent, update.result);

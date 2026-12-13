@@ -228,6 +228,13 @@ export const widgets: Record<WidgetKind, WidgetDef> = {
 		category: "ai",
 		span: { columns: 4 },
 	},
+	commandCode: {
+		id: "commandCode",
+		label: "Command Code",
+		description: "View Command Code spending windows and credits",
+		category: "ai",
+		span: { columns: 4 },
+	},
 	dimAgent: {
 		id: "dimAgent",
 		label: "DimAgent",
@@ -267,6 +274,7 @@ const singletonKinds: Array<
 	"deepSeek",
 	"cherryIn",
 	"tokenFlux",
+	"commandCode",
 	"dimAgent",
 	"quotation",
 ];

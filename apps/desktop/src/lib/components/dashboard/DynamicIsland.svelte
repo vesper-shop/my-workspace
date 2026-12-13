@@ -29,7 +29,7 @@
 		weather: CloudSun, stock: ChartNoAxesCombined, exchange: ArrowLeftRight,
 		serviceStatus: ShieldCheck, github: GitBranch, quotation: Quote,
 		codex: Gauge, openCode: Gauge, claude: Gauge, grok: Gauge, copilot: Gauge,
-		deepSeek: WalletCards, cherryIn: WalletCards, tokenFlux: Gauge, dimAgent: Gauge,
+		deepSeek: WalletCards, cherryIn: WalletCards, tokenFlux: Gauge, commandCode: Gauge, dimAgent: Gauge,
 	};
 	const Icon = $derived(placement === null ? Layers : icons[placement.widget.kind]);
 

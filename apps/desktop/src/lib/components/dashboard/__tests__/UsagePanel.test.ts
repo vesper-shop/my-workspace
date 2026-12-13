@@ -213,3 +213,33 @@ it.each([null, 100])("shows TokenFlux daily usage with daily limit %s", async (d
 	expect(target.textContent).toContain("Available balance");
 	expect(target.textContent).toContain("Showing last successful data.");
 });
+
+it("shows Command Code spending windows and total credits", async () => {
+	view = mount(UsagePanel, {
+		target,
+		props: {
+			provider: "commandCode",
+			state: {
+				loading: false,
+				error: null,
+				data: {
+					credits: { monthlyCredits: 66.5, purchasedCredits: 10, freeCredits: 0 },
+					windowLimits: {
+						limited: true,
+						fiveHour: { used: 3.5, cap: 14, exceeded: false, resetAt: 1_797_133_486_370 },
+						weekly: { used: 35, cap: 35, exceeded: true, resetAt: 1_797_720_286_370 },
+					},
+				},
+			},
+		},
+	});
+	await tick();
+	const fiveHour = target.querySelector('[aria-label="Command Code 5 hours quota"]');
+	expect(fiveHour?.getAttribute("aria-valuenow")).toBe("75");
+	const weekly = target.querySelector('[aria-label="Command Code Weekly quota"]');
+	expect(weekly?.getAttribute("aria-valuenow")).toBe("0");
+	expect(weekly?.classList.contains("limited")).toBe(true);
+	expect(target.textContent).toContain("$76.50");
+	expect(target.textContent).toContain("purchased $10.00");
+	expect(target.textContent).not.toContain("free");
+});

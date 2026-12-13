@@ -3763,10 +3763,12 @@ version = "0.1.0"
 dependencies = [
  "futures-util",
  "github",
+ "html-escape",
  "link-preview",
  "linkify",
  "market-data",
  "md-dialect",
+ "percent-encoding",
  "pulldown-cmark",
  "regex",
  "serde",

@@ -146,7 +146,7 @@ lays out structured diagrams, and normalizes source examples consistently for pr
 and compilation. Annotation, quote and diff rendering require no provider reads. Inline image shortcodes use a bundled
 `md-dialect` catalog and transform prose events before HTML assembly; compilation performs no image reads.
 Article cards use host-provided index metadata; `github`, `market-data`, and `link-preview` supply
-repository, market, website and X post metadata for provider cards. [Markdown](MARKDOWN.md) owns
+repository, market, website, X and Telegram post metadata for provider cards. [Markdown](MARKDOWN.md) owns
 syntax and rendering safety.
 
 Source HTML stays escaped; generated markup and sanitized diagrams enter the output through the

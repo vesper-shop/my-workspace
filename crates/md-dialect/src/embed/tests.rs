@@ -39,6 +39,63 @@ fn twitter_cards() {
 }
 
 #[test]
+fn telegram_cards() {
+    use link_preview::telegram::{Post, Text};
+    let mut data = Data::default();
+    let url = "https://t.me/example_channel/42";
+    data.telegram_posts.insert(
+        url.to_owned(),
+        Ok(Post {
+            url: url.to_owned(),
+            channel: "<Example>".to_owned(),
+            avatar: None,
+            text: vec![
+                Text::Text("Hello & ".to_owned()),
+                Text::Link {
+                    href: "https://example.org/a?b=1&c=2".to_owned(),
+                    value: "link".to_owned(),
+                },
+                Text::Break,
+                Text::Text("next".to_owned()),
+            ],
+            photos: vec!["https://cdn.example.org/photo.jpg".to_owned()],
+            date: "2024-06-30T08:48:04+02:00".to_owned(),
+            views: Some("3.9K".to_owned()),
+        }),
+    );
+    let source = "url: https://telegram.me/s/Example_Channel/42\nalign: narrow";
+    assert!(
+        references(&format!("```embed:telegram\n{source}\n```"))
+            .unwrap()
+            .telegram_posts
+            .contains(url)
+    );
+    let html = render(TELEGRAM, source, &data).unwrap().unwrap();
+    assert!(html.contains("content-embed-telegram content-embed-narrow"));
+    assert!(html.contains("<strong>&lt;Example&gt;</strong>"));
+    assert!(html.contains("@example_channel"));
+    assert!(html.contains("Hello &amp; <a href=\"https://example.org/a?b=1&amp;c=2\""));
+    assert!(html.contains("link</a>\nnext"));
+    assert!(html.contains("06:48 UTC · Jun 30, 2024"));
+    assert!(html.contains("3.9K views"));
+    assert!(html.contains("cdn.example.org/photo.jpg"));
+    data.telegram_posts.insert(
+        url.to_owned(),
+        Err("Telegram post is unavailable".to_owned()),
+    );
+    let html = render(TELEGRAM, source, &data).unwrap().unwrap();
+    assert!(html.contains("Telegram post is unavailable"));
+    assert!(html.contains(&format!("href=\"{url}\"")));
+    for source in [
+        "url: https://t.me/example_channel/42\nscript: true",
+        "url: https://t.me/c/123/42",
+        "url: https://t.me/example_channel/42\nalign: center",
+    ] {
+        assert!(render(TELEGRAM, source, &data).is_err());
+    }
+}
+
+#[test]
 fn twitter_media() {
     let mut data = Data::default();
     let mut post: link_preview::twitter::Post = serde_json::from_str(include_str!(

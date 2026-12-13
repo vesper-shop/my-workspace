@@ -7,10 +7,12 @@ rust-version.workspace = true
 [dependencies]
 futures-util.workspace = true
 github.workspace = true
+html-escape.workspace = true
 link-preview.workspace = true
 linkify.workspace = true
 market-data.workspace = true
 md-dialect.workspace = true
+percent-encoding.workspace = true
 pulldown-cmark.workspace = true
 regex.workspace = true
 serde.workspace = true

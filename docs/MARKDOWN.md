@@ -19,6 +19,18 @@ Embed validation precedes provider reads. Rust counts prose at 350 CJK character
 per minute, excluding frontmatter, URLs, code, math, image descriptions and embed configuration.
 Consumers own storage and metadata; Vesper keeps no second Markdown mirror.
 
+## Prose syntax
+
+Knowledge follows my-knowledge's content contract (`dialect.rs`):
+
+- Callouts: `> [!TYPE] Title` with Obsidian types, `+`/`-` folds, `qa`/`notice` aliases. Milkdown
+  keeps them as source blocks because it escapes `[`.
+- `<details>`/`<summary>` blocks fold with plain-text content; other raw HTML stays text.
+- `==text==` and `=r=text==` highlight; `%%comments%%` outside code never render.
+- `[[id#Heading|label]]` and `[[#Heading]]` link to heading anchors.
+- Standalone images become captioned figures and consecutive ones a gallery; alt modifiers
+  `|300`, `|300x200` and `|blur` apply.
+
 ## Editing
 
 Knowledge keeps authored Markdown as its storage contract. Milkdown edits ordinary prose, images,
@@ -57,17 +69,18 @@ that edge; `narrow` centers the same width. Alignment never changes authorizatio
 
 ## Provider cards
 
-| Fence           | Required field                       | Resolved content    |
-| --------------- | ------------------------------------ | ------------------- |
-| `embed:github`  | `repo: owner/name`                   | Repository metadata |
-| `embed:stock`   | `code: AAPL`                         | Stock price series  |
-| `embed:link`    | `url: https://example.com`           | Website preview     |
-| `embed:twitter` | `url: https://x.com/user/status/123` | Public post preview |
+| Fence            | Required field                       | Resolved content    |
+| ---------------- | ------------------------------------ | ------------------- |
+| `embed:github`   | `repo: owner/name`                   | Repository metadata |
+| `embed:stock`    | `code: AAPL`                         | Stock price series  |
+| `embed:link`     | `url: https://example.com`           | Website preview     |
+| `embed:twitter`  | `url: https://x.com/user/status/123` | Public post preview |
+| `embed:telegram` | `url: https://t.me/channel/123`      | Public channel post |
 
 The `github`, `market-data`, and `link-preview` crates resolve provider data during compilation.
 Provider metadata never rewrites stored Markdown. GitHub, stock and website preview failures invoke
 the host's fallback policy; an unavailable Twitter preview renders a source link and explanatory
-message. Invalid fence syntax always fails before provider reads.
+message; Telegram does the same. Invalid fence syntax always fails before provider reads.
 
 `embed:twitter` accepts only `url` and `align`. The URL must use HTTPS without credentials or a
 nondefault port, on `x.com`, `www.x.com`, `twitter.com`, `www.twitter.com`, or `mobile.twitter.com`.
@@ -82,6 +95,10 @@ media, quoted post and creation date. The shared Rust renderer slices text using
 decodes HTML entities once and safely escapes the result. It validates outgoing URLs and emits
 the card used by both reading and draft preview. Images load without referrers;
 video uses native controls and never autoplays. Provider HTML and scripts never enter either view.
+
+`embed:telegram` accepts public channel posts on `t.me` or `telegram.me` (optional `/s/`),
+normalized to `https://t.me/channel/id`. `link-preview` reads its keyless `?embed=1&mode=tme` page
+with the Twitter limits.
 
 ## Article cards
 
@@ -203,8 +220,8 @@ examples never trigger enrichment and following live embeds still compile.
 
 ## Image shortcodes
 
-Use named green-cat shortcodes such as `:suzume_思考:` and `:suzume_期待:`,
-`:suzume5_01:`–`:suzume5_30:`, or `:baishengnv_01:`–`:baishengnv_117:` in prose.
+Use shortcodes such as `:suzume5_01:`–`:suzume5_32:`, `:baishengnv_01:`–`:baishengnv_117:` or
+`:denghuoju8_01:`–`:denghuoju8_80:` in prose.
 Matching is case-sensitive. Unknown shortcodes remain literal. Code, links (including labels),
 image alt text, math and generated embeds are not expanded. The compiler never downloads images.
 
@@ -214,8 +231,5 @@ image alt text, math and generated embeds are not expanded. The compiler never d
 Names exclude whitespace and colons; duplicate shortcodes and credential-bearing URLs are invalid.
 Never reuse published names for different artwork.
 
-The preferred `suzume` pack references 16 named 300×300 green-cat images from
-[Suzume’s public collection](https://szm.de5.net/posts/suzume5/), excluding its contact sheet.
-Existing SuzumeS5 and 白圣女 names retain their Fullyst and Stickers.wiki URLs.
-These are remote references, not bundled artwork or a license grant. Rights and availability
-remain with authors/providers.
+The retired `suzume` key stays literal and must not be reused. Packs are remote references, not
+bundled artwork or a license grant.

@@ -112,6 +112,162 @@
   text-align: left;
   vertical-align: top;
 }
+.knowledge-prose details:not(.callout) {
+  margin: 1em 0;
+}
+.knowledge-prose summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.knowledge-prose .callout {
+  --callout-color: var(--color-accent);
+  margin: 1.5em 0;
+  padding: 0.75rem 1rem;
+  border-left: 3px solid var(--callout-color);
+  border-radius: var(--radius-md);
+  background: var(--color-muted);
+}
+.knowledge-prose
+  .callout:is(
+    [data-callout="tip"],
+    [data-callout="hint"],
+    [data-callout="success"],
+    [data-callout="check"],
+    [data-callout="done"]
+  ) {
+  --callout-color: var(--color-success);
+}
+.knowledge-prose
+  .callout:is(
+    [data-callout="important"],
+    [data-callout="example"],
+    [data-callout="warning"],
+    [data-callout="attention"],
+    [data-callout="question"],
+    [data-callout="help"],
+    [data-callout="faq"]
+  ) {
+  --callout-color: var(--color-warning);
+}
+.knowledge-prose
+  .callout:is(
+    [data-callout="caution"],
+    [data-callout="failure"],
+    [data-callout="missing"],
+    [data-callout="fail"],
+    [data-callout="danger"],
+    [data-callout="error"],
+    [data-callout="bug"]
+  ) {
+  --callout-color: var(--color-error);
+}
+.knowledge-prose .callout:is([data-callout="quote"], [data-callout="cite"]) {
+  --callout-color: var(--color-muted-foreground);
+}
+.knowledge-prose .callout-title {
+  color: var(--callout-color);
+  font-weight: 600;
+}
+.knowledge-prose .callout-content > :first-child {
+  margin-top: 0.5em;
+}
+.knowledge-prose .callout-content > :last-child {
+  margin-bottom: 0;
+}
+.knowledge-prose mark {
+  padding: 0 0.15em;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-warning) 30%, transparent);
+  color: inherit;
+}
+.knowledge-prose .flexible-marker-blue {
+  background: color-mix(in srgb, var(--color-accent) 25%, transparent);
+}
+.knowledge-prose .flexible-marker-green {
+  background: color-mix(in srgb, var(--color-success) 25%, transparent);
+}
+.knowledge-prose .flexible-marker-red {
+  background: color-mix(in srgb, var(--color-error) 25%, transparent);
+}
+.knowledge-prose .flexible-marker-gray {
+  background: var(--color-muted);
+}
+.knowledge-prose .image-gallery {
+  margin: 1.5em 0;
+}
+.knowledge-prose .image-gallery[data-layout="stack"] {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+.knowledge-prose .image-gallery[data-layout="stack"] .markdown-figure {
+  flex: 0 0 min(80%, 22rem);
+  scroll-snap-align: start;
+}
+.knowledge-prose .image-gallery[data-layout="grid"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  gap: 0.5rem;
+}
+.knowledge-prose .markdown-figure {
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+.knowledge-prose .markdown-figure img {
+  margin: 0 auto;
+}
+.knowledge-prose .image-gallery:not([data-layout="single"]) .markdown-figure img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+.knowledge-prose .markdown-figure figcaption {
+  margin-top: 0.5em;
+  color: var(--color-muted-foreground);
+  font-size: 0.85em;
+  text-align: center;
+}
+.knowledge-prose .markdown-figure[data-blur] img {
+  filter: blur(1.5rem);
+  transition: filter var(--duration-progress) ease;
+}
+.knowledge-prose .markdown-figure[data-blur]:has(input:checked) img {
+  filter: none;
+}
+.knowledge-prose .markdown-figure-reveal {
+  position: absolute;
+  z-index: 1;
+  top: 0.5rem;
+  right: 0.5rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-full);
+  background: var(--color-overlay);
+  color: var(--color-on-dark);
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+.knowledge-prose .markdown-figure-reveal:has(input:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.knowledge-prose .markdown-figure-reveal input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.knowledge-prose .markdown-figure-reveal input:checked ~ span:first-of-type,
+.knowledge-prose .markdown-figure-reveal input:not(:checked) ~ span:last-of-type {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .knowledge-prose .markdown-figure[data-blur] img {
+    transition: none;
+  }
+}
 @media (min-width: 640px) {
   .knowledge-prose {
     font-size: 1rem;

@@ -36,6 +36,14 @@ pub(crate) async fn read(
     .buffer_unordered(CONCURRENCY)
     .collect()
     .await;
+    data.telegram_posts =
+        stream::iter(references.telegram_posts.into_iter().map(|url| async move {
+            let post = link_preview::telegram::read(&url).await;
+            (url, post)
+        }))
+        .buffer_unordered(CONCURRENCY)
+        .collect()
+        .await;
     if !references.stocks.is_empty() {
         let report = market_data::stocks::read(references.stocks.into_iter().collect())
             .await

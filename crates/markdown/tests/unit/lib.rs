@@ -185,12 +185,14 @@ fn rich_roundtrip() {
 #[test]
 fn image_shortcodes() {
     for compiled in [
-        super::render("Before :suzume5_01: after :baishengnv_117: :suzume_思考: :suzume_期待:"),
+        super::render("Before :suzume5_01: after :baishengnv_117: :denghuoju8_80: :suzume_思考:"),
         super::render_memo(
-            "Before :suzume5_01: after :baishengnv_117: :suzume_思考: :suzume_期待:",
+            "Before :suzume5_01: after :baishengnv_117: :denghuoju8_80: :suzume_思考:",
         ),
     ] {
-        assert_eq!(compiled.matches("class=\"markdown-emoji\"").count(), 4);
+        assert_eq!(compiled.matches("class=\"markdown-emoji\"").count(), 3);
+        // The retired `suzume` pack stays literal.
+        assert!(compiled.contains(":suzume_思考:"));
         assert!(compiled.contains("Before "));
         assert!(compiled.contains(" after "));
     }
@@ -213,8 +215,15 @@ fn fragment_omits_unreferenced_footnotes() {
 }
 
 #[test]
+fn callouts_are_source_blocks() {
+    assert_eq!(super::source_spans("> [!tip]- Title\n> Body").len(), 1);
+    assert_eq!(super::source_spans("> [!NOTE]\n> Body").len(), 1);
+    assert!(super::source_spans("> Quote").is_empty());
+}
+
+#[test]
 fn shortcodes_preserve_renderer_protection() {
-    assert_eq!(super::source_spans(":suzume_思考:").len(), 1);
-    assert!(super::source_spans("[:suzume_思考:](https://example.com)").is_empty());
-    assert!(super::source_spans("![:suzume_思考:](https://example.com/image.png)").is_empty());
+    assert_eq!(super::source_spans(":suzume5_01:").len(), 1);
+    assert!(super::source_spans("[:suzume5_01:](https://example.com)").is_empty());
+    assert!(super::source_spans("![:suzume5_01:](https://example.com/image.png)").is_empty());
 }

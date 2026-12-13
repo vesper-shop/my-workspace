@@ -78,6 +78,7 @@ fn provider_presence() {
         (Provider::DeepSeek, Widget::DeepSeek),
         (Provider::CherryIn, Widget::CherryIn),
         (Provider::TokenFlux, Widget::TokenFlux),
+        (Provider::CommandCode, Widget::CommandCode),
         (Provider::DimAgent, Widget::DimAgent),
         (Provider::Github, Widget::Github),
     ] {
