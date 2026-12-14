@@ -52,7 +52,7 @@ pub async fn playback_authorization() -> Result<Authorization> {
 }
 
 pub async fn authenticate(authorization: Authorization) -> Result<GrantToken> {
-    let token = oauth::authenticate(authorization)
+    let token = oauth::authenticate(authorization, &[])
         .await
         .map_err(|error| Error::Authentication(format!("Spotify: {error}")))?;
     let refresh_token = token.refresh_token.ok_or_else(|| {

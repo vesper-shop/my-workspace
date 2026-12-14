@@ -7,6 +7,7 @@ export interface Account {
 	email: string;
 	name: string;
 	picture: string | null;
+	knowledge: boolean;
 }
 
 export interface CodexResets {

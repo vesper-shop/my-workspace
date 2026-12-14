@@ -2,13 +2,13 @@ mod render;
 
 pub use render::{preview, project_article};
 
-use super::{ApiError, Client, send};
+use super::{ApiError, Client, identity, send};
 use markdown::knowledge::{ReadingStats, TocEntry};
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
-const ENDPOINT: &str = "https://knowledge.kawa.ee/api";
+const ENDPOINT: &str = "https://blog.kawa.ee/api";
 const OVERVIEW_PAGE_SIZE: usize = 100;
 
 #[derive(Clone, Debug, Serialize)]
@@ -154,7 +154,7 @@ pub async fn summaries(filters: &ListFilters) -> Result<ArticlePage, ApiError> {
             "article filters accept at most five non-empty tags".to_owned(),
         ));
     }
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Knowledge).await?;
     read_summary_page(&client, filters).await
 }
 
@@ -175,7 +175,7 @@ struct TagResponse {
 }
 
 pub async fn tags() -> Result<Vec<TagCount>, ApiError> {
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Knowledge).await?;
     let response = send(
         client
             .http
@@ -189,7 +189,7 @@ pub async fn tags() -> Result<Vec<TagCount>, ApiError> {
 }
 
 pub async fn list(cursor: Option<String>) -> Result<Page, ApiError> {
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Knowledge).await?;
     let page = read_summary_page(
         &client,
         &ListFilters {
@@ -211,7 +211,7 @@ pub async fn list(cursor: Option<String>) -> Result<Page, ApiError> {
 }
 
 pub async fn overview() -> Result<Page, ApiError> {
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Knowledge).await?;
     let client_ref = &client;
     let documents = overview_pages(|cursor| async move {
         read_summary_page(
@@ -317,7 +317,7 @@ impl From<&Document> for Entry {
 
 fn article_identity(value: &str) -> Option<String> {
     let url = reqwest::Url::parse(value).ok()?;
-    if url.origin().ascii_serialization() != "https://knowledge.kawa.ee"
+    if url.origin().ascii_serialization() != "https://blog.kawa.ee"
         || !url.username().is_empty()
         || url.password().is_some()
     {
@@ -351,7 +351,7 @@ fn build_url(id: &str) -> Result<String, ApiError> {
 pub async fn get(reference: &str) -> Result<Article, ApiError> {
     let id = article_identity(reference).unwrap_or_else(|| reference.to_owned());
     let url = build_url(&id)?;
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Knowledge).await?;
     let response = send(
         client.http.get(url).bearer_auth(&client.token),
         "read knowledge article",
@@ -362,7 +362,7 @@ pub async fn get(reference: &str) -> Result<Article, ApiError> {
 }
 
 pub async fn create(input: &Draft) -> Result<Article, ApiError> {
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Knowledge).await?;
     let response = client
         .http
         .post(format!("{ENDPOINT}/articles"))
@@ -380,7 +380,7 @@ pub async fn create(input: &Draft) -> Result<Article, ApiError> {
 
 pub async fn update_draft(id: &str, input: &DraftUpdate) -> Result<Article, ApiError> {
     let url = build_url(id)?;
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Knowledge).await?;
     let response = client
         .http
         .patch(url)
@@ -402,7 +402,7 @@ pub async fn delete(
     expected_updated_at: &str,
 ) -> Result<(), ApiError> {
     let url = build_url(id)?;
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Knowledge).await?;
     let response = client
         .http
         .delete(url)

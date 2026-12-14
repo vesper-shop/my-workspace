@@ -31,9 +31,9 @@ struct Client {
 }
 
 impl Client {
-    async fn load() -> Result<Self, ApiError> {
+    async fn load(resource: identity::Resource) -> Result<Self, ApiError> {
         Ok(Self {
-            token: identity::access_token().await?,
+            token: identity::access_token(resource).await?,
             http: reqwest::Client::builder()
                 .timeout(REQUEST_TIMEOUT)
                 .user_agent(concat!("Vesper/", env!("CARGO_PKG_VERSION"), " consumers"))
@@ -63,6 +63,7 @@ async fn send(
 pub enum ApiError {
     Credentials(vault::Error),
     SignedOut,
+    NotOwner,
     Identity(oauth::Error),
     Media(moment::MediaError),
     Request(reqwest::Error),
@@ -81,7 +82,8 @@ impl Display for ApiError {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         match self {
             Self::Credentials(source) => Display::fmt(source, formatter),
-            Self::SignedOut => write!(formatter, "sign in with your Vesper account"),
+            Self::SignedOut => write!(formatter, "sign in with your my-auth account"),
+            Self::NotOwner => write!(formatter, "Knowledge is available only to its owner"),
             Self::Identity(source) => write!(formatter, "Vesper sign-in failed: {source}"),
             Self::Media(source) => Display::fmt(source, formatter),
             Self::Request(source) => write!(formatter, "consumer API request failed: {source}"),
@@ -105,9 +107,11 @@ impl Error for ApiError {
             Self::Request(source) => Some(source),
             Self::Media(source) => Some(source),
             Self::Identity(source) => Some(source),
-            Self::SignedOut | Self::Status { .. } | Self::Rejected { .. } | Self::Protocol(..) => {
-                None
-            }
+            Self::SignedOut
+            | Self::NotOwner
+            | Self::Status { .. }
+            | Self::Rejected { .. }
+            | Self::Protocol(..) => None,
         }
     }
 }

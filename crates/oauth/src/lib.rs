@@ -48,6 +48,8 @@ pub enum Error {
     Status(reqwest::StatusCode),
     #[error("OAuth grant is invalid, expired or revoked")]
     InvalidGrant,
+    #[error("OAuth provider refused the requested resource")]
+    InvalidTarget,
     #[error("OAuth provider returned invalid authorization data")]
     Protocol,
 }
@@ -60,7 +62,6 @@ pub struct Authorization {
     state: CsrfToken,
     listener: TcpListener,
     path: String,
-    resources: Vec<String>,
 }
 
 pub struct Token {
@@ -111,10 +112,6 @@ pub async fn authorize(
         state,
         listener,
         path,
-        resources: resources
-            .iter()
-            .map(|resource| (*resource).to_owned())
-            .collect(),
     })
 }
 
@@ -129,19 +126,23 @@ fn client(
         .set_token_uri(TokenUrl::new(token_url.to_owned()).map_err(|_| Error::Configuration)?))
 }
 
-pub async fn authenticate(authorization: Authorization) -> Result<Token, Error> {
+/// Exchanges the code for a token bound to `resources`, a subset of those authorized; the
+/// refresh token keeps every authorized resource for later `refresh` calls.
+pub async fn authenticate(
+    authorization: Authorization,
+    resources: &[&str],
+) -> Result<Token, Error> {
     let code = tokio::time::timeout(CALLBACK_TIMEOUT, wait_for_code(&authorization))
         .await
         .map_err(|_| Error::Callback("authorization timed out"))?;
-    let token = authorization
-        .resources
+    let token = resources
         .iter()
         .fold(
             authorization
                 .client
                 .exchange_code(AuthorizationCode::new(code?))
                 .set_pkce_verifier(authorization.verifier),
-            |request, resource| request.add_extra_param("resource", resource.clone()),
+            |request, resource| request.add_extra_param("resource", *resource),
         )
         .request_async(&send)
         .await
@@ -194,6 +195,9 @@ fn token_error(
             if *response.error() == oauth2::basic::BasicErrorResponseType::InvalidGrant =>
         {
             Error::InvalidGrant
+        }
+        oauth2::RequestTokenError::ServerResponse(response) if matches!(response.error(), oauth2::basic::BasicErrorResponseType::Extension(error) if error == "invalid_target") => {
+            Error::InvalidTarget
         }
         oauth2::RequestTokenError::ServerResponse(_) => {
             Error::Status(reqwest::StatusCode::BAD_REQUEST)

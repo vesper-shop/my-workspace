@@ -8,23 +8,42 @@ use super::{ApiError, REQUEST_TIMEOUT};
 
 pub use oauth::Authorization;
 
-const AUTHORIZE_ENDPOINT: &str = "https://noted-this.date/api/auth/oauth2/authorize";
-const TOKEN_ENDPOINT: &str = "https://noted-this.date/api/auth/oauth2/token";
-const REGISTER_ENDPOINT: &str = "https://noted-this.date/api/auth/oauth2/register";
-const REVOKE_ENDPOINT: &str = "https://noted-this.date/api/auth/oauth2/revoke";
+const AUTHORIZE_ENDPOINT: &str = "https://auth.yiming1234.cn/api/auth/oauth2/authorize";
+const TOKEN_ENDPOINT: &str = "https://auth.yiming1234.cn/api/auth/oauth2/token";
+const REGISTER_ENDPOINT: &str = "https://auth.yiming1234.cn/api/auth/oauth2/register";
+const REVOKE_ENDPOINT: &str = "https://auth.yiming1234.cn/api/auth/oauth2/revoke";
 const WORKSPACE_ENDPOINT: &str = "https://noted-this.date/api/workspace";
 const REDIRECT_URI: &str = "http://127.0.0.1:8793/callback";
 const SCOPES: &str = "entries:create entries:read entries:update entries:delete photos:create photos:read tags:read offline_access";
-const RESOURCES: [&str; 1] = ["https://noted-this.date/mcp"];
-const VAULT_ACCOUNT: &str = "vesper";
-const CLIENT_ACCOUNT: &str = "vesper-client";
+const VAULT_ACCOUNT: &str = "my-auth";
+const CLIENT_ACCOUNT: &str = "vesper-client auth.yiming1234.cn";
 const MARGIN: Duration = Duration::from_secs(60);
+
+/// An API the access token is bound to. Vesper is open to every my-auth user; Knowledge
+/// (my-blog) only to its owner, so my-auth refuses its token to anyone else.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Resource {
+    Vesper,
+    Knowledge,
+}
+
+impl Resource {
+    const ALL: [Self; 2] = [Self::Vesper, Self::Knowledge];
+
+    fn url(self) -> &'static str {
+        match self {
+            Self::Vesper => "https://noted-this.date/mcp",
+            Self::Knowledge => "https://blog.kawa.ee",
+        }
+    }
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Account {
     pub email: String,
     pub name: String,
     pub picture: Option<String>,
+    pub knowledge: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -34,11 +53,22 @@ struct Session {
 }
 
 struct Access {
+    resource: Resource,
     token: String,
     expires_at: Instant,
 }
 
-static ACCESS: Mutex<Option<Access>> = Mutex::const_new(None);
+impl Access {
+    fn new(resource: Resource, token: &oauth::Token) -> Self {
+        Self {
+            resource,
+            token: token.access_token.clone(),
+            expires_at: Instant::now() + Duration::from_secs(token.expires_in),
+        }
+    }
+}
+
+static ACCESS: Mutex<Vec<Access>> = Mutex::const_new(Vec::new());
 
 #[derive(Serialize, Deserialize)]
 struct Registration {
@@ -63,7 +93,7 @@ struct WorkspaceResponse {
 }
 
 async fn client_id() -> Result<String, ApiError> {
-    // Vesper checks requested scopes against the ones registered, so a new scope needs a new client.
+    // my-auth checks requested scopes against the ones registered, so a new scope needs a new client.
     let account = format!("{CLIENT_ACCOUNT} {SCOPES}");
     if let Stored::Ready(saved) = vault::read_json::<Registration>(&account)? {
         return Ok(saved.client_id);
@@ -97,19 +127,20 @@ pub async fn authorization() -> Result<Authorization, ApiError> {
         TOKEN_ENDPOINT,
         REDIRECT_URI,
         SCOPES,
-        &RESOURCES,
+        &Resource::ALL.map(Resource::url),
     )
     .await
     .map_err(ApiError::Identity)
 }
 
 pub async fn sign_in(authorization: Authorization) -> Result<Account, ApiError> {
-    let token = oauth::authenticate(authorization)
+    let token = oauth::authenticate(authorization, &[Resource::Vesper.url()])
         .await
         .map_err(ApiError::Identity)?;
-    let refresh_token = token
+    let mut refresh_token = token
         .refresh_token
-        .ok_or_else(|| ApiError::Protocol("Vesper did not return a refresh token".to_owned()))?;
+        .clone()
+        .ok_or_else(|| ApiError::Protocol("my-auth did not return a refresh token".to_owned()))?;
     let workspace: WorkspaceResponse = reqwest::Client::builder()
         .timeout(REQUEST_TIMEOUT)
         .build()?
@@ -120,12 +151,32 @@ pub async fn sign_in(authorization: Authorization) -> Result<Account, ApiError> 
         .error_for_status()?
         .json()
         .await?;
+    let mut access = ACCESS.lock().await;
+    *access = vec![Access::new(Resource::Vesper, &token)];
+    let knowledge = match oauth::refresh(
+        &client_id().await?,
+        TOKEN_ENDPOINT,
+        &refresh_token,
+        &[Resource::Knowledge.url()],
+    )
+    .await
+    {
+        Ok(owner) => {
+            if let Some(rotated) = owner.refresh_token.clone() {
+                refresh_token = rotated;
+            }
+            access.push(Access::new(Resource::Knowledge, &owner));
+            true
+        }
+        Err(oauth::Error::InvalidTarget) => false,
+        Err(error) => return Err(ApiError::Identity(error)),
+    };
     let account = Account {
         email: format!("@{}", workspace.workspace.handle),
         name: workspace.profile.name,
         picture: workspace.profile.image,
+        knowledge,
     };
-    let mut access = ACCESS.lock().await;
     vault::save_json(
         VAULT_ACCOUNT,
         &Session {
@@ -133,10 +184,6 @@ pub async fn sign_in(authorization: Authorization) -> Result<Account, ApiError> 
             account: account.clone(),
         },
     )?;
-    *access = Some(Access {
-        token: token.access_token,
-        expires_at: Instant::now() + Duration::from_secs(token.expires_in),
-    });
     Ok(account)
 }
 
@@ -152,7 +199,7 @@ pub async fn sign_out() -> Result<(), ApiError> {
         let mut access = ACCESS.lock().await;
         let stored = vault::read_json::<Session>(VAULT_ACCOUNT)?;
         vault::delete(VAULT_ACCOUNT)?;
-        *access = None;
+        access.clear();
         stored
     };
     let Stored::Ready(session) = stored else {
@@ -173,33 +220,37 @@ pub async fn sign_out() -> Result<(), ApiError> {
     Ok(())
 }
 
-pub(crate) async fn access_token() -> Result<String, ApiError> {
+pub(crate) async fn access_token(resource: Resource) -> Result<String, ApiError> {
     let mut access = ACCESS.lock().await;
-    if let Some(current) = access
-        .as_ref()
-        .filter(|current| current.expires_at > Instant::now() + MARGIN)
-    {
+    if let Some(current) = access.iter().find(|current| {
+        current.resource == resource && current.expires_at > Instant::now() + MARGIN
+    }) {
         return Ok(current.token.clone());
     }
     let Stored::Ready(session) = vault::read_json::<Session>(VAULT_ACCOUNT)? else {
         return Err(ApiError::SignedOut);
     };
+    if resource == Resource::Knowledge && !session.account.knowledge {
+        return Err(ApiError::NotOwner);
+    }
     let token = match oauth::refresh(
         &client_id().await?,
         TOKEN_ENDPOINT,
         &session.refresh_token,
-        &RESOURCES,
+        &[resource.url()],
     )
     .await
     {
         Ok(token) => token,
         Err(oauth::Error::InvalidGrant) => {
             vault::delete(VAULT_ACCOUNT)?;
+            access.clear();
             return Err(ApiError::SignedOut);
         }
+        Err(oauth::Error::InvalidTarget) => return Err(ApiError::NotOwner),
         Err(error) => return Err(ApiError::Identity(error)),
     };
-    if let Some(rotated) = token.refresh_token {
+    if let Some(rotated) = token.refresh_token.clone() {
         vault::save_json(
             VAULT_ACCOUNT,
             &Session {
@@ -208,15 +259,13 @@ pub(crate) async fn access_token() -> Result<String, ApiError> {
             },
         )?;
     }
-    *access = Some(Access {
-        token: token.access_token.clone(),
-        expires_at: Instant::now() + Duration::from_secs(token.expires_in),
-    });
+    access.retain(|current| current.resource != resource);
+    access.push(Access::new(resource, &token));
     Ok(token.access_token)
 }
 
 pub(crate) async fn invalidate() {
-    *ACCESS.lock().await = None;
+    ACCESS.lock().await.clear();
 }
 
 #[cfg(test)]

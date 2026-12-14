@@ -38,7 +38,7 @@ it("waits for the stored account before offering sign-in", async () => {
 	});
 	cleanups.push(() => unmount(view));
 	await openMenu(target);
-	expect(action(target, "Sign in with Vesper").disabled).toBe(true);
+	expect(action(target, "Sign in with my-auth").disabled).toBe(true);
 	expect(target.querySelector(".identity")?.textContent).toContain("Sign in");
 });
 
@@ -58,7 +58,7 @@ it("keeps the menu open with the failure when sign-in fails", async () => {
 	});
 	cleanups.push(() => unmount(view));
 	await openMenu(target);
-	action(target, "Sign in with Vesper").click();
+	action(target, "Sign in with my-auth").click();
 	await vi.waitFor(() =>
 		expect(target.querySelector('[role="alert"]')?.textContent).toBe("Browser closed"),
 	);
@@ -75,7 +75,12 @@ it("shows the Vesper identity and signs out", async () => {
 			compact: false,
 			account: {
 				status: "ready",
-				data: { email: "@owner", name: "Owner", picture: "https://example.com/owner.png" },
+				data: {
+					email: "@owner",
+					name: "Owner",
+					picture: "https://example.com/owner.png",
+					knowledge: true,
+				},
 			},
 			avatar: "https://example.com/owner.png",
 			onswitchaccount,
@@ -120,7 +125,7 @@ it("closes on an outside click or Escape and reopens to show a late failure", as
 	await tick();
 	expect(target.querySelector('[role="dialog"]')).toBeNull();
 	await openMenu(target);
-	action(target, "Sign in with Vesper").click();
+	action(target, "Sign in with my-auth").click();
 	document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
 	await tick();
 	expect(target.querySelector('[role="dialog"]')).toBeNull();

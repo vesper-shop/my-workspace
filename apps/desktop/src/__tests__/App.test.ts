@@ -51,7 +51,10 @@ function deferred<T>() {
 
 const configuration: ConfigurationStatus = {
 	ugos: { status: "missing" },
-	account: { status: "ready", data: { email: "owner@example.com", name: "Owner", picture: null } },
+	account: {
+		status: "ready",
+		data: { email: "owner@example.com", name: "Owner", picture: null, knowledge: true },
+	},
 	notionCalendar: { status: "missing" },
 	codexResets: { enabled: false },
 	appLock: { status: "missing" },
@@ -454,6 +457,35 @@ it("shows only configured destinations after configuration loads", async () => {
 	expect(target.querySelector("aside")?.textContent).not.toContain("Connections");
 });
 
+it("hides Knowledge from someone who is not its owner", async () => {
+	setupCommands();
+	const normal = invoke.getMockImplementation();
+	if (!normal) throw new Error("Missing command mock");
+	invoke.mockImplementation((command: string) =>
+		command === "read_configuration"
+			? Promise.resolve({
+					status: "ready",
+					data: {
+						...configuration,
+						account: {
+							status: "ready",
+							data: { email: "@guest", name: "Guest", picture: null, knowledge: false },
+						},
+					},
+				})
+			: normal(command),
+	);
+	const target = document.createElement("div");
+	document.body.append(target);
+	views.push(mount(App, { target }));
+	const labels = () =>
+		Array.from(target.querySelectorAll('nav[aria-label="Consumer views"] button'), (item) =>
+			item.textContent?.trim(),
+		);
+	await vi.waitFor(() => expect(labels()).toEqual(expect.arrayContaining(["Memos", "Moment"])));
+	expect(labels()).not.toContain("Knowledge");
+});
+
 it("signs in with Vesper from the sidebar profile and opens the content views", async () => {
 	setupCommands();
 	const normal = invoke.getMockImplementation();
@@ -487,16 +519,16 @@ it("signs in with Vesper from the sidebar profile and opens the content views", 
 		);
 	const profile = target.querySelector(".profile");
 	if (!(profile instanceof HTMLButtonElement)) throw new Error("Profile missing");
-	await vi.waitFor(() => expect(profile.getAttribute("aria-label")).toBe("Sign in with Vesper"));
+	await vi.waitFor(() => expect(profile.getAttribute("aria-label")).toBe("Sign in with my-auth"));
 	expect(labels()).not.toContain("Memos");
 	profile.click();
 	await tick();
-	await vi.waitFor(() => expect(button(target, "Sign in with Vesper").disabled).toBe(false));
-	button(target, "Sign in with Vesper").click();
+	await vi.waitFor(() => expect(button(target, "Sign in with my-auth").disabled).toBe(false));
+	button(target, "Sign in with my-auth").click();
 	await vi.waitFor(() =>
 		expect(profile.getAttribute("aria-label")).toBe("Owner, owner@example.com"),
 	);
-	expect(target.querySelector('[role="dialog"][aria-label="Vesper account"]')).toBeNull();
+	expect(target.querySelector('[role="dialog"][aria-label="my-auth account"]')).toBeNull();
 	expect(labels()).toEqual(expect.arrayContaining(["Memos", "Moment", "Knowledge"]));
 	expect(invoke.mock.calls.filter(([command]) => command === "initialize_views")).toHaveLength(2);
 	button(target, "Settings", "nav button").click();

@@ -43,19 +43,19 @@
 
 <div class="anchor" class:compact bind:this={anchor} onfocusout={(event) => { if (event.relatedTarget instanceof Node && !anchor?.contains(event.relatedTarget)) close(); }}>
 	{#if open}
-		<div class="menu" role="dialog" aria-label="Vesper account">
+		<div class="menu" role="dialog" aria-label="my-auth account">
 			<div class="heading">
 				<img src={avatar} alt="" />
 				{#if signedIn !== null}
 					<div><strong>{signedIn.name}</strong><span>{signedIn.email}</span></div>
 				{:else}
-					<div><strong>Vesper</strong><span>One sign-in opens Memos, Moment and Knowledge.</span></div>
+					<div><strong>my-auth</strong><span>One sign-in opens Memos and Moment, and Knowledge for its owner.</span></div>
 				{/if}
 			</div>
 			{#if signedIn !== null}
 				<Button variant="outline" size="xs" disabled={pending !== null} onclick={() => void switchAccount("sign_out")}>{pending === "sign_out" ? "Signing out…" : "Sign out"}</Button>
 			{:else}
-				<Button size="xs" disabled={pending !== null || account === null} onclick={() => void switchAccount("sign_in")}>{pending === "sign_in" ? "Waiting for Vesper…" : "Sign in with Vesper"}</Button>
+				<Button size="xs" disabled={pending !== null || account === null} onclick={() => void switchAccount("sign_in")}>{pending === "sign_in" ? "Waiting for my-auth…" : "Sign in with my-auth"}</Button>
 			{/if}
 			{#if error !== null}<p role="alert">{error}</p>{/if}
 		</div>
@@ -66,8 +66,8 @@
 		onclick={() => { if (open) close(); else open = true; }}
 		aria-haspopup="dialog"
 		aria-expanded={open}
-		aria-label={signedIn === null ? "Sign in with Vesper" : `${signedIn.name}, ${signedIn.email}`}
-		title={signedIn === null ? "Sign in with Vesper" : signedIn.email}
+		aria-label={signedIn === null ? "Sign in with my-auth" : `${signedIn.name}, ${signedIn.email}`}
+		title={signedIn === null ? "Sign in with my-auth" : signedIn.email}
 	>
 		<img src={avatar} alt="" />
 		<span class="identity">
@@ -76,7 +76,7 @@
 				<small>{signedIn.email}</small>
 			{:else}
 				<strong>Sign in</strong>
-				<small>Vesper</small>
+				<small>my-auth</small>
 			{/if}
 		</span>
 	</button>

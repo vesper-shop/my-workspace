@@ -1,6 +1,6 @@
 use super::SCOPES;
 
-/// `SCOPES` in vesper-cloud's `packages/core/src/constants.ts`; authorize refuses any other.
+/// Vesper's scopes in my-auth's `RESOURCES`; authorize refuses any other.
 const SERVER: [&str; 8] = [
     "entries:create",
     "entries:read",

@@ -37,7 +37,7 @@ export function openArticleLinks(node: HTMLElement, navigation: ArticleNavigatio
 		const cardUrl =
 			anchor.classList.contains("content-embed-article") &&
 			URL.canParse(href) &&
-			new URL(href).origin === "https://knowledge.kawa.ee"
+			new URL(href).origin === "https://blog.kawa.ee"
 				? href
 				: null;
 		const id = cardUrl === null ? articleId(href) : cardUrl;
@@ -47,7 +47,7 @@ export function openArticleLinks(node: HTMLElement, navigation: ArticleNavigatio
 					if (request !== generation) return;
 					if (response.status === "failed") navigation.onError(response.message);
 					else {
-						const fragment = new URL(href, "https://knowledge.kawa.ee").hash.slice(1);
+						const fragment = new URL(href, "https://blog.kawa.ee").hash.slice(1);
 						const error = fragment
 							? navigation.onOpen(response.data, fragment)
 							: navigation.onOpen(response.data);

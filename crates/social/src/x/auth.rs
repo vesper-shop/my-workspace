@@ -40,7 +40,7 @@ pub async fn authorization() -> Result<Authorization, PublishError> {
 pub async fn authenticate(
     authorization: Authorization,
 ) -> Result<super::credentials::Credentials, PublishError> {
-    let token = oauth::authenticate(authorization.grant)
+    let token = oauth::authenticate(authorization.grant, &[])
         .await
         .map_err(oauth_error)?;
     let refresh_token = token.refresh_token.ok_or(PublishError::XAuthorization(
@@ -88,7 +88,7 @@ fn oauth_error(error: oauth::Error) -> PublishError {
         oauth::Error::Callback(message) => PublishError::XAuthorization(message),
         oauth::Error::InvalidGrant => PublishError::XAuthorization("reconnect X"),
         oauth::Error::Request(_) => PublishError::Request("X authorization"),
-        oauth::Error::Configuration | oauth::Error::Protocol => {
+        oauth::Error::Configuration | oauth::Error::Protocol | oauth::Error::InvalidTarget => {
             PublishError::Protocol("X authorization")
         }
     }

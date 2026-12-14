@@ -169,17 +169,19 @@ restoring invalidated content. Writes retain each consumer's server-side coordin
 
 ### Consumer open API
 
-The desktop signs in once with Vesper (noted-this.date): it registers itself as an OAuth client on
-first use (kept in the vault), signs in with PKCE on `127.0.0.1:8793` and sends the Vesper access
-token to Vesper for memos and photos and to my-knowledge for articles, which checks it by calling
-Vesper's `/api/workspace` and comparing the owner's workspace UUID. One in-process lock serializes
-refresh-token rotation, and a rejected grant clears the session. The sidebar profile shows the
-signed-in Vesper name, handle and picture and owns sign-in and sign-out.
+The desktop signs in once with my-auth (auth.yiming1234.cn): it registers itself as an OAuth client
+on first use (kept in the vault), and signs in with PKCE on `127.0.0.1:8793`, authorizing the resources
+`https://noted-this.date/mcp` and `https://blog.kawa.ee`. Each access token is bound to one of them
+(RFC 8707): the code exchange asks for Vesper, open to every my-auth user, for memos and photos; a
+refresh then asks for my-blog, which my-auth grants only to its owner (`invalid_target` otherwise), so
+`Account.knowledge` records whether Knowledge is shown. Each site checks the JWT against my-auth's
+JWKS and its own audience. Tokens are cached per resource, one in-process lock serializes
+refresh-token rotation, and a rejected grant clears the session. The sidebar profile shows the Vesper name, handle and picture and owns sign-in and sign-out.
 
-| Site                | REST resources                                                       | Anonymous reads                                                       |
-| ------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `noted-this.date`   | `/api/entries`, `/api/entries/documents`, `/api/photos`, `/api/tags` | None                                                                  |
-| `knowledge.kawa.ee` | `/api/articles` (with `search`), `/api/articles/{id}`, `/api/tags`   | None; public articles are published through pages, RSS and `llms.txt` |
+| Site              | REST resources                                                       | Anonymous reads                                                       |
+| ----------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `noted-this.date` | `/api/entries`, `/api/entries/documents`, `/api/photos`, `/api/tags` | None                                                                  |
+| `blog.kawa.ee`    | `/api/articles` (with `search`), `/api/articles/{id}`, `/api/tags`   | None; public articles are published through pages, RSS and `llms.txt` |
 
 Lists take `cursor`, `limit`, `search`, and comma-separated `tags`, and return
 `{ <items>, nextCursor }` with `nextCursor: null` on the last page. Single records are wrapped as

@@ -1,4 +1,4 @@
-use super::{ApiError, Client, VESPER_API, resource_url, send};
+use super::{ApiError, Client, VESPER_API, identity, resource_url, send};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
@@ -216,7 +216,7 @@ impl RemotePhoto {
 }
 
 pub async fn list() -> Result<Page, ApiError> {
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Vesper).await?;
     let mut photos = Vec::new();
     let mut before: Option<String> = None;
     loop {
@@ -253,7 +253,7 @@ async fn get(id: &str) -> Result<Photo, ApiError> {
 }
 
 pub async fn tags() -> Result<Vec<String>, ApiError> {
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Vesper).await?;
     let response = send(
         client
             .http
@@ -278,7 +278,7 @@ pub async fn upload(input: Upload, source: Vec<u8>) -> Result<Photo, ApiError> {
         .map(|tag| tag.trim().to_lowercase())
         .collect::<Vec<_>>();
     let digest = hex::encode(Sha256::digest(&prepared.original));
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Vesper).await?;
     send(
         client
             .http
@@ -380,7 +380,7 @@ pub async fn image(key: &str) -> Result<Vec<u8>, ApiError> {
             "original",
         ),
     };
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Vesper).await?;
     let mut url = resource_url("photos", id)?;
     url.query_pairs_mut().append_pair("size", size);
     let response = send(
@@ -393,7 +393,7 @@ pub async fn image(key: &str) -> Result<Vec<u8>, ApiError> {
 
 pub async fn update(id: &str, input: &Update) -> Result<Photo, ApiError> {
     let photo = get(id).await?;
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Vesper).await?;
     let body = caption(&input.title, Some(&input.description));
     let tags = input
         .tags
@@ -414,7 +414,7 @@ pub async fn update(id: &str, input: &Update) -> Result<Photo, ApiError> {
 
 pub async fn delete(id: &str) -> Result<(), ApiError> {
     let photo = get(id).await?;
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Vesper).await?;
     send(
         client
             .http

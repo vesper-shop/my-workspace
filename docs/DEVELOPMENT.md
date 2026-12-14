@@ -91,8 +91,8 @@ remain outside Vesper; App Lock verification stays in Rust.
 
 ## Service setup
 
-Memos, Moment and Knowledge need one Vesper sign-in from the sidebar profile; Memos and Moment use
-Vesper's APIs and my-knowledge accepts the same Vesper token.
+Memos and Moment need one my-auth sign-in from the sidebar profile and use the account's own Vesper
+workspace; Knowledge appears only when that account owns my-blog.
 
 Chat requires a system installation of `@earendil-works/pi-coding-agent` with RPC support. Install
 and authenticate Pi outside this workspace; Vesper packages no Pi npm dependency. The current

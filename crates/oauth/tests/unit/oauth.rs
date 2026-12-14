@@ -71,7 +71,7 @@ async fn pkce_exchange() {
         &endpoint,
         "http://127.0.0.1:0/callback",
         "read write",
-        &["https://api.example.com"],
+        &["https://api.example.com", "https://other.example.com"],
     )
     .await
     .unwrap();
@@ -79,7 +79,13 @@ async fn pkce_exchange() {
     let query: HashMap<_, _> = url.query_pairs().into_owned().collect();
     assert_eq!(query["client_id"], "client");
     assert_eq!(query["redirect_uri"], "http://127.0.0.1:0/callback");
-    assert_eq!(query["resource"], "https://api.example.com");
+    assert_eq!(
+        url.query_pairs()
+            .filter(|(name, _)| name == "resource")
+            .map(|(_, value)| value.into_owned())
+            .collect::<Vec<_>>(),
+        ["https://api.example.com", "https://other.example.com"]
+    );
     assert_eq!(query["scope"], "read write");
     assert_eq!(query["code_challenge_method"], "S256");
     assert!(!query.contains_key("code_verifier"));
@@ -89,7 +95,7 @@ async fn pkce_exchange() {
         authorization.listener.local_addr().unwrap(),
         query["state"]
     );
-    let task = tokio::spawn(authenticate(authorization));
+    let task = tokio::spawn(authenticate(authorization, &["https://api.example.com"]));
     let browser = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
@@ -114,6 +120,12 @@ async fn pkce_exchange() {
     assert_eq!(token.expires_in, 3600);
     let body = request.await.unwrap();
     let body = reqwest::Url::parse(&format!("http://localhost/?{body}")).unwrap();
+    assert_eq!(
+        body.query_pairs()
+            .filter(|(name, _)| name == "resource")
+            .count(),
+        1
+    );
     let fields: HashMap<_, _> = body.query_pairs().collect();
     assert_eq!(fields["grant_type"], "authorization_code");
     assert_eq!(fields["code"], "code");
@@ -136,7 +148,7 @@ async fn cancellation_releases_callback_port() {
     .await
     .unwrap();
     let address = authorization.listener.local_addr().unwrap();
-    let task = tokio::spawn(authenticate(authorization));
+    let task = tokio::spawn(authenticate(authorization, &[]));
     tokio::task::yield_now().await;
     task.abort();
     assert!(matches!(task.await, Err(error) if error.is_cancelled()));
@@ -192,6 +204,7 @@ async fn redacts_failed_token_responses() {
 async fn token_errors() {
     for (body, expected) in [
         (r#"{"error":"invalid_grant"}"#, "InvalidGrant"),
+        (r#"{"error":"invalid_target"}"#, "InvalidTarget"),
         (r#"{"error":"invalid_client"}"#, "Status(400)"),
         ("not json", "Protocol"),
     ] {

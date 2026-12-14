@@ -1,4 +1,4 @@
-use super::{ApiError, Client, VESPER_API, resource_url, send};
+use super::{ApiError, Client, VESPER_API, identity, resource_url, send};
 use futures_util::future::try_join_all;
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
@@ -226,7 +226,7 @@ fn shelf(filters: &ListFilters) -> &'static str {
 }
 
 pub async fn list(cursor: Option<String>, filters: &ListFilters) -> Result<Page, ApiError> {
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Vesper).await?;
     let mut query = vec![("in", shelf(filters).to_owned())];
     if let [tag] = filters.tags.as_slice() {
         query.push(("tag", tag.clone()));
@@ -308,12 +308,12 @@ async fn fetch(client: &Client, id: &str) -> Result<Document, ApiError> {
 }
 
 pub async fn read(id: &str) -> Result<MemoView, ApiError> {
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Vesper).await?;
     Ok(fetch(&client, id).await?.into_view())
 }
 
 pub async fn tags() -> Result<Vec<TagCount>, ApiError> {
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Vesper).await?;
     let response = send(
         client
             .http
@@ -335,7 +335,7 @@ async fn submit(
     visibility: Visibility,
     favorite: bool,
 ) -> Result<MemoView, ApiError> {
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Vesper).await?;
     let response = send(
         client
             .http
@@ -379,7 +379,7 @@ pub async fn import_x(source_url: &str, visibility: Visibility) -> Result<MemoVi
 
 pub async fn update(id: &str, input: &Update) -> Result<MemoView, ApiError> {
     let url = resource_url("entries", id)?;
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Vesper).await?;
     let tags = match (&input.content, &input.tags) {
         (_, Some(tags)) if !tags.is_empty() => Some(tags.clone()),
         (Some(content), _) => Some(extract_tags(content)),
@@ -406,7 +406,7 @@ pub async fn update(id: &str, input: &Update) -> Result<MemoView, ApiError> {
 
 pub async fn delete(id: &str) -> Result<(), ApiError> {
     let url = resource_url("entries", id)?;
-    let client = Client::load().await?;
+    let client = Client::load(identity::Resource::Vesper).await?;
     send(
         client.http.delete(url).bearer_auth(&client.token),
         "delete memo",

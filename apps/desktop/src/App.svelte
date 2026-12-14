@@ -103,8 +103,8 @@
 		const configuration = settings.configuration;
 		switch (view) {
 			case "memos":
-			case "moment":
-			case "knowledge": return configuration?.account.status === "ready";
+			case "moment": return configuration?.account.status === "ready";
+			case "knowledge": return configuration?.account.status === "ready" && configuration.account.data.knowledge;
 			case "music": return configuration?.spotify.status === "ready" || configuration?.qqMusic.status === "ready";
 			case "memory": return configuration?.nowledge.status === "ready";
 			default: return true;

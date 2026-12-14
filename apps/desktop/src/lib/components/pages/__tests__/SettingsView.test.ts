@@ -25,7 +25,10 @@ vi.mock("@tauri-apps/api/core", () => ({
 
 const initial: ConfigurationStatus = {
 	ugos: { status: "ready", data: { username: "user", password: "password" } },
-	account: { status: "ready", data: { email: "owner@example.com", name: "Owner", picture: null } },
+	account: {
+		status: "ready",
+		data: { email: "owner@example.com", name: "Owner", picture: null, knowledge: true },
+	},
 	notionCalendar: { status: "missing" },
 	codexResets: { enabled: false },
 	appLock: { status: "ready", data: "lock-password" },
