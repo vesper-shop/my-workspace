@@ -49,7 +49,7 @@ it("restores the share icon after copying a photo link", async () => {
 	const share = findElement<HTMLButtonElement>(document.body, '[aria-label="Share photo"]');
 	share.click();
 	await vi.advanceTimersByTimeAsync(0);
-	expect(writeText).toHaveBeenCalledWith("https://moment.you-find.me/photos/harbour");
+	expect(writeText).toHaveBeenCalledWith("https://moment.kawa.ee/photos/harbour");
 	expect(share.title).toBe("Link copied");
 	await vi.advanceTimersByTimeAsync(2000);
 	expect(share.title).toBe("Share photo");

@@ -62,11 +62,11 @@ fn decodes_article_ids() {
         ("a%2520b", "a%20b"),
     ] {
         assert_eq!(
-            article_identity(&format!("https://knowledge.you-find.me/articles/{path}")).as_deref(),
+            article_identity(&format!("https://knowledge.kawa.ee/articles/{path}")).as_deref(),
             Some(id)
         );
     }
-    assert!(article_identity("https://knowledge.you-find.me/articles/%FF").is_none());
+    assert!(article_identity("https://knowledge.kawa.ee/articles/%FF").is_none());
     assert!(article_identity("https://example.com/articles/alpha").is_none());
 }
 

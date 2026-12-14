@@ -8,7 +8,7 @@ use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
-const ENDPOINT: &str = "https://knowledge.you-find.me/api";
+const ENDPOINT: &str = "https://knowledge.kawa.ee/api";
 const OVERVIEW_PAGE_SIZE: usize = 100;
 
 #[derive(Clone, Debug, Serialize)]
@@ -317,7 +317,7 @@ impl From<&Document> for Entry {
 
 fn article_identity(value: &str) -> Option<String> {
     let url = reqwest::Url::parse(value).ok()?;
-    if url.origin().ascii_serialization() != "https://knowledge.you-find.me"
+    if url.origin().ascii_serialization() != "https://knowledge.kawa.ee"
         || !url.username().is_empty()
         || url.password().is_some()
     {

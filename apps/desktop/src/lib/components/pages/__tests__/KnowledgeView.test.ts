@@ -152,7 +152,7 @@ it("copies the canonical article link and reports clipboard failures", async () 
 	await vi.waitFor(() =>
 		expect(target.querySelector('[aria-label="Article link copied"]')).not.toBeNull(),
 	);
-	expect(writeText).toHaveBeenCalledWith(`https://knowledge.you-find.me/articles/${article.id}`);
+	expect(writeText).toHaveBeenCalledWith(`https://knowledge.kawa.ee/articles/${article.id}`);
 	writeText.mockRejectedValueOnce(new Error("Denied"));
 	findElement<HTMLButtonElement>(target, '[aria-label="Article link copied"]').click();
 	await vi.waitFor(() =>

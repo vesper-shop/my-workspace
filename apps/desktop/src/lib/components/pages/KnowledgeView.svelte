@@ -64,7 +64,7 @@
 		const request = ++copyRequest;
 		copiedArticle = null;
 		copyError = null;
-		await navigator.clipboard.writeText(`https://knowledge.you-find.me/articles/${encodeURIComponent(article.id)}`).then(() => {
+		await navigator.clipboard.writeText(`https://knowledge.kawa.ee/articles/${encodeURIComponent(article.id)}`).then(() => {
 			if (request === copyRequest) copiedArticle = article.id;
 		}, () => {
 			if (request === copyRequest) copyError = "Could not copy the article link. Please try again.";

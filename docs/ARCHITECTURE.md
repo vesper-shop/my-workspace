@@ -176,10 +176,10 @@ Vesper's `/api/workspace` and comparing the owner's workspace UUID. One in-proce
 refresh-token rotation, and a rejected grant clears the session. The sidebar profile shows the
 signed-in Vesper name, handle and picture and owns sign-in and sign-out.
 
-| Site                    | REST resources                                                       | Anonymous reads                                                       |
-| ----------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `noted-this.date`       | `/api/entries`, `/api/entries/documents`, `/api/photos`, `/api/tags` | None                                                                  |
-| `knowledge.you-find.me` | `/api/articles` (with `search`), `/api/articles/{id}`, `/api/tags`   | None; public articles are published through pages, RSS and `llms.txt` |
+| Site                | REST resources                                                       | Anonymous reads                                                       |
+| ------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `noted-this.date`   | `/api/entries`, `/api/entries/documents`, `/api/photos`, `/api/tags` | None                                                                  |
+| `knowledge.kawa.ee` | `/api/articles` (with `search`), `/api/articles/{id}`, `/api/tags`   | None; public articles are published through pages, RSS and `llms.txt` |
 
 Lists take `cursor`, `limit`, `search`, and comma-separated `tags`, and return
 `{ <items>, nextCursor }` with `nextCursor: null` on the last page. Single records are wrapped as

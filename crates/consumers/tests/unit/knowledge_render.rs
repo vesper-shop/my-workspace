@@ -19,7 +19,7 @@ async fn draft_dialects() {
 async fn resolves_uuid_metadata() {
     let id = "11111111-1111-4111-8111-111111111111";
     let source = format!(
-        "```embed:article\nhttps://knowledge.you-find.me/articles/{id}\nhttps://knowledge.you-find.me/articles/{id}#section\nhttps://example.com/articles/{id}\n```"
+        "```embed:article\nhttps://knowledge.kawa.ee/articles/{id}\nhttps://knowledge.kawa.ee/articles/{id}#section\nhttps://example.com/articles/{id}\n```"
     );
     let document = project_article(Article {
         id: id.to_owned(),
@@ -131,7 +131,7 @@ fn resolves_card_metadata() {
         created_at: String::new(),
         updated_at: String::new(),
     };
-    let url = "https://knowledge.you-find.me/articles/real-id?from=list#section".to_owned();
+    let url = "https://knowledge.kawa.ee/articles/real-id?from=list#section".to_owned();
     let mut metadata = HashMap::new();
     resolve_card_metadata(
         &summary,
@@ -258,10 +258,7 @@ fn decodes_slugless_summaries() {
     assert_eq!(page.next_cursor.as_deref(), Some("next-page"));
     assert_eq!(page.articles[0].tags, ["rust", "api"]);
     let summary = &page.articles[0];
-    let url = format!(
-        "https://knowledge.you-find.me/articles/{}#section",
-        summary.id
-    );
+    let url = format!("https://knowledge.kawa.ee/articles/{}#section", summary.id);
     let mut metadata = HashMap::new();
     resolve_card_metadata(
         summary,

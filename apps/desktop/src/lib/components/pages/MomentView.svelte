@@ -267,7 +267,7 @@
 				<header class="viewer-header">
 					<span>{selectedPhotoIndex + 1} / {filtered.length}</span>
 					<div class="viewer-toolbar" aria-label="Photo actions">
-						<button type="button" onclick={() => void navigator.clipboard.writeText(`https://moment.you-find.me/photos/${selectedPhoto.id}`).then(() => { copiedPhotoId = selectedPhoto.id; shareError = ""; }, () => { shareError = "Could not copy the photo link."; })} aria-label="Share photo" title={copiedPhotoId === selectedPhoto.id ? "Link copied" : "Share photo"}>{#if copiedPhotoId === selectedPhoto.id}<Check size={15} />{:else}<Share2 size={15} />{/if}</button>
+						<button type="button" onclick={() => void navigator.clipboard.writeText(`https://moment.kawa.ee/photos/${selectedPhoto.id}`).then(() => { copiedPhotoId = selectedPhoto.id; shareError = ""; }, () => { shareError = "Could not copy the photo link."; })} aria-label="Share photo" title={copiedPhotoId === selectedPhoto.id ? "Link copied" : "Share photo"}>{#if copiedPhotoId === selectedPhoto.id}<Check size={15} />{:else}<Share2 size={15} />{/if}</button>
 						<button type="button" onclick={() => startEditing(selectedPhoto)} aria-label="Edit photo" title="Edit photo"><Pencil size={15} /></button>
 						<button class="danger" type="button" onclick={() => (confirmingDelete = true)} aria-label="Delete photo" title="Delete photo"><Trash2 size={15} /></button>
 						<button bind:this={closeViewer} type="button" onclick={() => (selectedPhotoId = null)} aria-label="Close photo" title="Close photo"><X size={18} /></button>

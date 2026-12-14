@@ -311,7 +311,7 @@
 	}
 
 	function share(memo: MemoView) {
-		void navigator.clipboard.writeText(`https://memos.you-find.me/memo/${memo.id}`).then(
+		void navigator.clipboard.writeText(`https://memos.kawa.ee/memo/${memo.id}`).then(
 			() => {
 				sharedId = memo.id;
 				notify("success", "Memo link copied");
@@ -358,7 +358,7 @@
 		if (url.protocol !== "http:" && url.protocol !== "https:") return;
 		event.preventDefault();
 		const memoPath = "/memo/";
-		if (url.origin !== "https://memos.you-find.me" || !url.pathname.startsWith(memoPath)) {
+		if (url.origin !== "https://memos.kawa.ee" || !url.pathname.startsWith(memoPath)) {
 			void openUrl(url.href);
 			return;
 		}

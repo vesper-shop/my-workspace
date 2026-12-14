@@ -114,11 +114,11 @@ fn renders_memo_breaks() {
 #[test]
 fn autolinks_memo_text() {
     let html = render_memo(
-        "Open https://memos.you-find.me/memo/20260817T054032Z-73496a1d.\n\n`https://example.com/code`\n\n[site](https://example.com)",
+        "Open https://memos.kawa.ee/memo/20260817T054032Z-73496a1d.\n\n`https://example.com/code`\n\n[site](https://example.com)",
     );
 
     assert!(html.contains(
-        "<a href=\"https://memos.you-find.me/memo/20260817T054032Z-73496a1d\">https://memos.you-find.me/memo/20260817T054032Z-73496a1d</a>."
+        "<a href=\"https://memos.kawa.ee/memo/20260817T054032Z-73496a1d\">https://memos.kawa.ee/memo/20260817T054032Z-73496a1d</a>."
     ));
     assert!(html.contains("<code>https://example.com/code</code>"));
     assert!(html.contains("<a href=\"https://example.com\">site</a>"));

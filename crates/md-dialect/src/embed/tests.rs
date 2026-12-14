@@ -542,7 +542,7 @@ fn disables_missing_articles() {
 
 #[test]
 fn renders_article_lists() {
-    let url = "https://knowledge.you-find.me/articles/11111111-1111-4111-8111-111111111111";
+    let url = "https://knowledge.kawa.ee/articles/11111111-1111-4111-8111-111111111111";
     let mut data = Data::default();
     data.articles.insert(
         url.to_owned(),
@@ -656,10 +656,10 @@ fn collects_custom_articles() {
 
 #[test]
 fn finds_footnote_articles() {
-    let source = "Text[^note]\n\n[^note]:\n    ```embed:article\n    https://knowledge.you-find.me/articles/example\n    ```\n";
+    let source = "Text[^note]\n\n[^note]:\n    ```embed:article\n    https://knowledge.kawa.ee/articles/example\n    ```\n";
     assert_eq!(
         super::article_urls(source).unwrap(),
-        ["https://knowledge.you-find.me/articles/example"]
+        ["https://knowledge.kawa.ee/articles/example"]
     );
 }
 

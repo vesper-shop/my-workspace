@@ -292,7 +292,7 @@ async fn article_metadata() {
 
 #[tokio::test]
 async fn url_list_cards() {
-    let url = "https://knowledge.you-find.me/articles/11111111-1111-4111-8111-111111111111";
+    let url = "https://knowledge.kawa.ee/articles/11111111-1111-4111-8111-111111111111";
     let metadata = std::collections::HashMap::from([(
         url.to_owned(),
         md_dialect::ArticleMetadata {
@@ -386,7 +386,7 @@ async fn bare_embed_examples() {
     );
     assert!(
         md_dialect::article_urls(
-            "```\n```embed:article\nhttps://knowledge.you-find.me/articles/example\n```\n```"
+            "```\n```embed:article\nhttps://knowledge.kawa.ee/articles/example\n```\n```"
         )
         .unwrap()
         .is_empty()

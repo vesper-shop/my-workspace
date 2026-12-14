@@ -92,7 +92,7 @@ it.each(["unsupported", "failed"])(
 		if (result === "unsupported") matches.mockResolvedValue(false);
 		else matches.mockRejectedValue(new Error("Unavailable"));
 		const source =
-			"```embed:article\nhttps://knowledge.you-find.me/articles/reference\n```\n\n![image](https://example.com/image.png)\n";
+			"```embed:article\nhttps://knowledge.kawa.ee/articles/reference\n```\n\n![image](https://example.com/image.png)\n";
 		const target = document.createElement("div");
 		document.body.append(target);
 		const view = mount(RichMarkdownEditor, { target, props: { value: source } });

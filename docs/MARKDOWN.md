@@ -115,8 +115,8 @@ are preserved; metadata reads are deduplicated. Cards display resolved titles an
 ````markdown
 ```embed:article
 align: narrow
-https://knowledge.you-find.me/articles/11111111-1111-4111-8111-111111111111
-https://knowledge.you-find.me/articles/22222222-2222-4222-8222-222222222222
+https://knowledge.kawa.ee/articles/11111111-1111-4111-8111-111111111111
+https://knowledge.kawa.ee/articles/22222222-2222-4222-8222-222222222222
 ```
 ````
 
