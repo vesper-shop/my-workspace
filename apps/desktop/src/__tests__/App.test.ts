@@ -486,7 +486,7 @@ it("hides Knowledge from someone who is not its owner", async () => {
 	expect(labels()).not.toContain("Knowledge");
 });
 
-it("signs in with Vesper from the sidebar profile and opens the content views", async () => {
+it("signs in with my-auth from the sidebar profile and opens the content views", async () => {
 	setupCommands();
 	const normal = invoke.getMockImplementation();
 	if (!normal) throw new Error("Missing command mock");

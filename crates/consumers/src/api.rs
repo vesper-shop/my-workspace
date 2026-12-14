@@ -84,7 +84,7 @@ impl Display for ApiError {
             Self::Credentials(source) => Display::fmt(source, formatter),
             Self::SignedOut => write!(formatter, "sign in with your my-auth account"),
             Self::NotOwner => write!(formatter, "Knowledge is available only to its owner"),
-            Self::Identity(source) => write!(formatter, "Vesper sign-in failed: {source}"),
+            Self::Identity(source) => write!(formatter, "my-auth sign-in failed: {source}"),
             Self::Media(source) => Display::fmt(source, formatter),
             Self::Request(source) => write!(formatter, "consumer API request failed: {source}"),
             Self::Status { operation, status } => {
