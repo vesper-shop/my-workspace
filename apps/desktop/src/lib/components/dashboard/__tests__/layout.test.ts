@@ -59,3 +59,54 @@ it("ignores startup responses and subsequent reads after disposal", async () => 
 	expect(session.islandAvailable).toBe(false);
 	expect(invoke.mock.calls.filter(([command]) => command === "read_layout")).toHaveLength(1);
 });
+
+it("loads on mount", async () => {
+	invoke.mockImplementation(async (command: string) => {
+		if (command === "read_layout") return { status: "ready", data: original };
+		if (command === "read_service_catalog")
+			return { status: "ready", data: [{ id: "github", name: "GitHub" }] };
+		return true;
+	});
+	const session = createLayoutSession();
+	for (const mount of mounts) mount();
+	await vi.waitFor(() => expect(session.serviceCatalog).toHaveLength(1));
+	expect(session.layout).toEqual(original);
+	expect(session.loading).toBe(false);
+	expect(session.islandAvailable).toBe(true);
+	expect(session.islandVisible).toBe(true);
+	expect(session.serviceCatalogError).toBeNull();
+});
+
+it("reports failures", async () => {
+	invoke.mockImplementation(async (command: string) =>
+		command.endsWith("island_available") || command === "read_island_visible"
+			? false
+			: { status: "failed", message: `${command} failed` },
+	);
+	const session = createLayoutSession();
+	for (const mount of mounts) mount();
+	await vi.waitFor(() => expect(session.serviceCatalogError).toBe("read_service_catalog failed"));
+	expect(session.error).toBe("read_layout failed");
+	expect(await session.save(original)).toBe(false);
+	expect(session.error).toBe("save_layout failed");
+	await session.reset();
+	expect(session.error).toBe("reset_layout failed");
+	await session.setIslandVisible(true);
+	expect(session.error).toBe("set_island_visible failed");
+	expect(session.islandVisible).toBe(false);
+	expect(session.layout).toBeNull();
+});
+
+it("resets the layout", async () => {
+	const session = createLayoutSession();
+	invoke.mockResolvedValueOnce({ status: "ready", data: unpinned });
+	const reset = session.reset();
+	expect(await session.save(original)).toBe(false);
+	await session.reset();
+	await reset;
+	expect(session.layout).toEqual(unpinned);
+	expect(invoke).toHaveBeenCalledTimes(1);
+	invoke.mockResolvedValueOnce({ status: "ready", data: null });
+	await session.setIslandVisible(true);
+	expect(session.islandVisible).toBe(true);
+});

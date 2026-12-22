@@ -397,3 +397,111 @@ it("releases carry-forward and reorder controls after a rejected transport call"
 	expect(session.todos.loading).toBe(false);
 	expect(session.todos.error).toContain("Todo order");
 });
+
+it("shares one refresh", async () => {
+	const session = createDashboardSession(() => true);
+	const pending = deferred<CommandResponse<null>>();
+	invoke.mockImplementation((command: string) => {
+		if (command === "refresh_dashboard") return pending.promise;
+		if (command === "read_planner_date")
+			return Promise.resolve({ status: "failed", message: "No date" });
+		return Promise.resolve({
+			status: "ready",
+			data: { date: session.selectedDate, items: [], syncError: null },
+		});
+	});
+	const refresh = session.refreshDashboard(true);
+	expect(session.dashboardRefreshing).toBe(true);
+	expect(session.dashboard.weather.loading).toBe(true);
+	await session.refreshDashboard();
+	expect(invoke.mock.calls.filter(([command]) => command === "refresh_dashboard")).toHaveLength(1);
+	pending.resolve({ status: "failed", message: "Backend stopped" });
+	await refresh;
+	expect(session.dashboardRefreshing).toBe(false);
+	expect(session.dashboard.weather).toEqual({
+		data: null,
+		error: "Backend stopped",
+		loading: false,
+	});
+	expect(session.todos.error).toBe("No date");
+});
+
+it("drops stale refreshes", async () => {
+	const session = createDashboardSession(() => true);
+	const pending = deferred<CommandResponse<null>>();
+	invoke.mockImplementation((command: string) =>
+		command === "refresh_dashboard"
+			? pending.promise
+			: Promise.resolve({ status: "failed", message: "offline" }),
+	);
+	const refresh = session.refreshDashboard();
+	await session.activate(false);
+	expect(session.dashboardRefreshing).toBe(false);
+	pending.resolve({ status: "failed", message: "Too late" });
+	await refresh;
+	expect(session.dashboard.weather.error).toBeNull();
+	await session.activate(true);
+	expect(invoke).toHaveBeenCalledWith("set_dashboard_active", { active: true });
+});
+
+it("follows the mount lifecycle", async () => {
+	vi.useFakeTimers();
+	const session = createDashboardSession(() => true);
+	invoke.mockImplementation((command: string) =>
+		Promise.resolve(
+			command === "read_planner_date"
+				? { status: "ready", data: "2026-09-12" }
+				: { status: "ready", data: { date: "2026-09-12", items: [], syncError: null } },
+		),
+	);
+	const unmounts = mounts.map((mount) => mount());
+	await vi.advanceTimersByTimeAsync(0);
+	expect(invoke).toHaveBeenCalledWith("refresh_dashboard", { refreshGames: false });
+	for (const source of ["taskManager", "deviceTelemetry", "weather", "stocks", "exchange"]) {
+		listeners.get("dashboard-source-updated")?.({
+			payload: { source, result: { status: "failed", message: source } },
+		});
+	}
+	expect(session.dashboard.exchange.error).toBe("exchange");
+	for (const source of ["serviceStatus", "quotation"]) {
+		listeners.get("dashboard-source-updated")?.({
+			payload: { source, result: { status: "ready", data: null } },
+		});
+	}
+	expect(session.dashboard.quotation.error).toBeNull();
+	const dates = () => invoke.mock.calls.filter(([command]) => command === "read_planner_date");
+	const { length } = dates();
+	window.dispatchEvent(new Event("focus"));
+	await vi.advanceTimersByTimeAsync(60_000);
+	expect(dates()).toHaveLength(length + 2);
+	for (const unmount of unmounts) unmount();
+	expect(invoke).toHaveBeenLastCalledWith("set_dashboard_active", { active: false });
+	window.dispatchEvent(new Event("focus"));
+	await vi.advanceTimersByTimeAsync(60_000);
+	expect(dates()).toHaveLength(length + 2);
+});
+
+it("serializes Todo writes", async () => {
+	const session = createDashboardSession(() => false, "island");
+	const data: TodoList = { date: session.selectedDate, items: [], syncError: "Notion is offline" };
+	const pending = deferred<CommandResponse<TodoList>>();
+	invoke.mockReturnValueOnce(pending.promise);
+	const remove = session.deleteTodo("read");
+	expect(await session.addTodo("Walk", "")).toBe(false);
+	expect(await session.editTodo("read", "Read", "")).toBe(false);
+	expect(await session.reorderTodos(["read"])).toBe(false);
+	await session.toggleTodo("read", true);
+	await session.setTodoRollover("read", true);
+	await session.deleteTodo("read");
+	expect(invoke).toHaveBeenCalledTimes(1);
+	pending.resolve({ status: "ready", data });
+	await remove;
+	expect(session.todos.error).toBe("Notion is offline");
+	invoke.mockResolvedValueOnce({ status: "ready", data });
+	await session.toggleTodo("read", true);
+	expect(invoke).toHaveBeenLastCalledWith("set_todo_completed", {
+		date: data.date,
+		id: "read",
+		completed: true,
+	});
+});

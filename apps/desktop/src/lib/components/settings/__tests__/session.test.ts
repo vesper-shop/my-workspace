@@ -83,3 +83,43 @@ it("returns a Codex Resets save failure without reloading configuration", async 
 	});
 	expect(invoke).toHaveBeenCalledTimes(1);
 });
+
+it.each([
+	{ operation: "ugos", command: "save_ugos_configuration" },
+	{ operation: "account", command: "sign_in" },
+	{ operation: "spotify", command: "connect_spotify" },
+	{ operation: "calendar", command: "save_notion_calendar" },
+	{ operation: "nowledge", command: "save_nowledge_configuration" },
+	{ operation: "lock", command: "save_app_lock" },
+	{ operation: "unlock", command: "remove_app_lock" },
+])("reloads after $command", async ({ operation, command }) => {
+	const effects = {
+		resetContent: vi.fn(),
+		initializeConsumers: vi.fn(async () => {}),
+		refreshDashboard: vi.fn(async () => {}),
+	};
+	const session = createSettingsSession(effects);
+	const save = () => {
+		if (operation === "ugos")
+			return session.saveUgosConfiguration({ username: "me", password: "secret" });
+		if (operation === "account") return session.switchAccount("sign_in");
+		if (operation === "spotify") return session.connectSpotify("client");
+		if (operation === "calendar")
+			return session.saveNotionCalendar({ viewUrl: "https://notion.example" });
+		if (operation === "nowledge")
+			return session.saveNowledge({ url: "https://nowledge.example", apiKey: "key" });
+		if (operation === "lock") return session.saveAppLock("secret");
+		return session.removeAppLock();
+	};
+	invoke.mockReset();
+	invoke.mockResolvedValue({ status: "failed", message: "Settings unavailable" });
+	expect(await save()).toEqual({ status: "failed", message: "Settings unavailable" });
+	expect(invoke.mock.calls.map(([name]) => name)).toEqual([command]);
+	invoke.mockResolvedValueOnce({ status: "ready", data: "saved" });
+	expect(await save()).toEqual({ status: "ready", data: "saved" });
+	expect(invoke).toHaveBeenLastCalledWith("read_configuration");
+	expect(effects.refreshDashboard).toHaveBeenCalledTimes(operation === "ugos" ? 1 : 0);
+	expect(effects.resetContent).toHaveBeenCalledTimes(operation === "account" ? 1 : 0);
+	expect(effects.initializeConsumers).toHaveBeenCalledTimes(operation === "account" ? 1 : 0);
+	expect(session.spotifyRevision).toBe(operation === "spotify" ? 1 : 0);
+});
