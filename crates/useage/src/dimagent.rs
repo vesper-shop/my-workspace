@@ -4,7 +4,6 @@ use serde_json::Value;
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
-use tokio::process::Command;
 
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(15);
 const CACHE_TTL: Duration = Duration::from_secs(5 * 60);
@@ -85,15 +84,12 @@ pub async fn read() -> Result<DimAgentUsage, String> {
 }
 
 async fn read_fresh() -> Result<DimAgentUsage, String> {
-    let binary = resolve_dim_binary()?;
+    let binary = binary().await?;
     let result = tokio::time::timeout(RESPONSE_TIMEOUT, async {
-        Command::new(&binary)
-            .arg("usage")
-            .arg("--json")
+        process::command(&binary)
+            .args(["usage", "--json"])
             .stdin(Stdio::null())
-            .stdout(Stdio::piped())
             .stderr(Stdio::null())
-            .kill_on_drop(true)
             .output()
             .await
             .map_err(|error| {
@@ -149,18 +145,16 @@ fn parse_usage(value: &Value) -> Result<DimAgentUsage, String> {
     })
 }
 
-fn resolve_dim_binary() -> Result<PathBuf, String> {
-    if let Some(path) = std::env::var_os("DIM_BINARY").map(PathBuf::from)
-        && path.is_file()
-    {
-        return Ok(path);
+async fn binary() -> Result<PathBuf, String> {
+    let preferred = std::env::var_os("DIM_BINARY")
+        .map(PathBuf::from)
+        .into_iter()
+        .chain(bundled_candidates());
+    match process::locate("dim", preferred).await? {
+        Some(path) => Some(path),
+        None => process::locate("dimcode", None).await?,
     }
-    for candidate in bundled_candidates().into_iter().chain(path_candidates()) {
-        if candidate.is_file() {
-            return Ok(candidate);
-        }
-    }
-    Err("DimAgent CLI was not found. Install DimAgent Desktop or `npm install -g dimcode@latest`, then sign in with `dim auth login`.".to_owned())
+    .ok_or_else(|| "DimAgent CLI was not found. Install DimAgent Desktop or `npm install -g dimcode@latest`, then sign in with `dim auth login`.".to_owned())
 }
 
 fn bundled_candidates() -> Vec<PathBuf> {
@@ -200,23 +194,6 @@ fn bundled_candidates() -> Vec<PathBuf> {
         }
     }
     candidates
-}
-
-fn path_candidates() -> Vec<PathBuf> {
-    let Some(paths) = std::env::var_os("PATH") else {
-        return Vec::new();
-    };
-    std::env::split_paths(&paths)
-        .flat_map(|directory| {
-            ["dim", "dimcode"].into_iter().map(move |name| {
-                directory.join(if cfg!(windows) {
-                    format!("{name}.exe")
-                } else {
-                    name.to_owned()
-                })
-            })
-        })
-        .collect()
 }
 
 #[cfg(test)]

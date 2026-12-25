@@ -269,7 +269,7 @@
 		<div class="toolbar">
 			<form onsubmit={(event) => { event.preventDefault(); void connect(); }}>
 				{#if device !== null}<Cable size={14} /><Label for={`ssh-user-${device.id}`}>Login as</Label>
-				<Input class="terminal-username" id={`ssh-user-${device.id}`} bind:value={username} spellcheck="false" autocomplete="off" maxlength="64" disabled={phase === "starting" || phase === "running"} placeholder="Remote username" />{/if}
+				<Input class="terminal-username" id={`ssh-user-${device.id}`} bind:value={username} spellcheck="false" autocomplete="off" maxlength={64} disabled={phase === "starting" || phase === "running"} placeholder="Remote username" />{/if}
 			</form>
 			<ConnectionStatus name={device === null ? "local terminal" : "SSH terminal"} connected={phase === "running"} connecting={phase === "starting"} disabled={terminal === null || locked} ontoggle={() => { if (phase === "running") void disconnect(); else void connect(); }} />
 		</div>

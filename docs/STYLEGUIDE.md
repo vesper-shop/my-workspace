@@ -121,6 +121,8 @@ early returns. Do not create a one-call helper merely to avoid ordinary Rust syn
   `UPPER_SNAKE_CASE` for policy constants.
 - Prefer concrete types and narrow visibility. Do not make internals public only for tests.
 - Deserialize untrusted responses into provider-owned wire types before constructing public output.
+- Start child processes with `process::command`; Clippy rejects Tokio's constructor because it opens a
+  console window in the packaged Windows app.
 - Bound external I/O with timeouts where a hung request or process would stall the application.
 - Run independent I/O concurrently when partial ordering is not required.
 - Do not hold a synchronous mutex guard across `.await`.

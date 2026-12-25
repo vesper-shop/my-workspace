@@ -5,7 +5,7 @@ use tauri::async_runtime::JoinHandle;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::{self, watch};
 use tokio::task::JoinSet;
-use tokio::time::{Instant, interval_at};
+use tokio::time::{Instant, Interval, MissedTickBehavior, interval_at};
 
 use crate::{CommandResponse, telemetry};
 use dashboard::{Layout, Provider, Widget};
@@ -442,37 +442,52 @@ pub(crate) fn set_dashboard_active(
     }
 
     let runtime = runtime.inner().clone();
-    *polling = Some(tauri::async_runtime::spawn(async move {
-        let now = Instant::now();
-        let mut task_manager = interval_at(now + Duration::from_secs(2), Duration::from_secs(2));
-        let mut subscriptions = interval_at(now + Duration::from_secs(60), Duration::from_secs(60));
-        // Steam keeps its polling interval; daily notes only replay their cache.
-        let mut games = interval_at(now + Duration::from_secs(300), Duration::from_secs(300));
-        loop {
-            let sources: &[Source] = tokio::select! {
-                _ = games.tick() => &[Source::Games],
-                _ = task_manager.tick() => &[Source::TaskManager, Source::DeviceTelemetry],
-                _ = subscriptions.tick() => &[
-                    Source::Codex,
-                    Source::OpenCode,
-                    Source::Claude,
-                    Source::Grok,
-                    Source::Copilot,
-                    Source::DeepSeek,
-                    Source::CherryIn,
-                    Source::TokenFlux,
-                    Source::CommandCode,
-                    Source::DimAgent,
-                    Source::ServiceStatus,
-                ],
-            };
+    let presence = app.state::<crate::presence::Presence>().subscribe();
+    *polling = Some(tauri::async_runtime::spawn(schedule(
+        presence,
+        move |sources| {
             let layout = Arc::new(layout());
             for source in sources {
                 runtime.poll(&app, &layout, *source);
             }
-        }
-    }));
+        },
+    )));
     CommandResponse::Ready { data: () }
+}
+
+async fn schedule(mut presence: watch::Receiver<bool>, poll: impl Fn(&[Source])) {
+    let mut telemetry = every(Duration::from_secs(2));
+    let mut subscriptions = every(Duration::from_secs(60));
+    // Steam keeps its polling interval; daily notes only replay their cache.
+    let mut games = every(Duration::from_secs(300));
+    while presence.wait_for(|present| *present).await.is_ok() {
+        let sources: &[Source] = tokio::select! {
+            biased;
+            _ = presence.changed() => continue,
+            _ = games.tick() => &[Source::Games],
+            _ = subscriptions.tick() => &[
+                Source::Codex,
+                Source::OpenCode,
+                Source::Claude,
+                Source::Grok,
+                Source::Copilot,
+                Source::DeepSeek,
+                Source::CherryIn,
+                Source::TokenFlux,
+                Source::CommandCode,
+                Source::DimAgent,
+                Source::ServiceStatus,
+            ],
+            _ = telemetry.tick() => &[Source::TaskManager, Source::DeviceTelemetry],
+        };
+        poll(sources);
+    }
+}
+
+fn every(period: Duration) -> Interval {
+    let mut interval = interval_at(Instant::now() + period, period);
+    interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    interval
 }
 
 #[tauri::command]

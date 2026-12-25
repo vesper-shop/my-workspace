@@ -123,11 +123,18 @@ pub(crate) fn start_monitoring(app: tauri::AppHandle) {
         }
     });
     tauri::async_runtime::spawn(async move {
+        let mut presence = app.state::<crate::presence::Presence>().subscribe();
         let mut interval = tokio::time::interval(Duration::from_secs(30));
         interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         loop {
-            interval.tick().await;
             let runtime = app.state::<Runtime>();
+            // An open remote session still needs the tailnet identity check while out of sight.
+            if !runtime.sessions.has_remote()
+                && presence.wait_for(|present| *present).await.is_err()
+            {
+                return;
+            }
+            interval.tick().await;
             if runtime.active.load(Ordering::SeqCst) {
                 runtime.discover(&app).await;
             }

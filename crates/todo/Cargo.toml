@@ -11,6 +11,7 @@ icalendar.workspace = true
 rrule.workspace = true
 reqwest.workspace = true
 dirs.workspace = true
+process.workspace = true
 diesel.workspace = true
 database.workspace = true
 vault.workspace = true

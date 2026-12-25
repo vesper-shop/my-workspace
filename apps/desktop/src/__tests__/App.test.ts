@@ -749,3 +749,19 @@ it("keeps the latest destination when Chat cleanup responses arrive out of order
 	await new Promise<void>((resolve) => setTimeout(resolve, 0));
 	expect(target.querySelector("h1")?.textContent).toBe("Settings");
 });
+
+it("window presence", async () => {
+	setupCommands();
+	const target = document.createElement("div");
+	document.body.append(target);
+	const presence = () =>
+		invoke.mock.calls.filter(([command]) => command === "set_presence").map(([, input]) => input);
+	views.push(mount(App, { target }));
+	await vi.waitFor(() => expect(presence()).toEqual([{ present: false }, { present: true }]));
+	const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+	document.dispatchEvent(new Event("visibilitychange"));
+	await vi.waitFor(() => expect(presence().at(-1)).toEqual({ present: false }));
+	visibility.mockRestore();
+	document.dispatchEvent(new Event("visibilitychange"));
+	await vi.waitFor(() => expect(presence().at(-1)).toEqual({ present: true }));
+});

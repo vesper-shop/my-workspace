@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-use tokio::process::{ChildStdout, Command};
+use tokio::process::ChildStdout;
 
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(15);
 const CACHE_TTL: Duration = Duration::from_secs(5 * 60);
@@ -46,13 +46,15 @@ pub async fn read() -> Result<CodexUsage, String> {
 }
 
 async fn read_fresh() -> Result<CodexUsage, String> {
-    let binary = resolve_codex_binary()?;
-    let mut child = Command::new(&binary)
+    let configured = std::env::var_os("CODEX_BINARY").map(PathBuf::from);
+    let binary = process::locate("codex", configured)
+        .await?
+        .ok_or("Codex CLI was not found. Install it and run `codex login` first.")?;
+    let mut child = process::command(&binary)
         .args(["app-server", "--stdio"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .kill_on_drop(true)
         .spawn()
         .map_err(|error| format!("Could not start Codex CLI at {}: {error}", binary.display()))?;
 
@@ -184,37 +186,6 @@ fn parse_usage(value: Value) -> Result<CodexUsage, String> {
         primary: response.rate_limits.primary,
         secondary: response.rate_limits.secondary,
     })
-}
-
-fn resolve_codex_binary() -> Result<PathBuf, String> {
-    match std::env::var_os("CODEX_BINARY").map(PathBuf::from) {
-        Some(path) if path.is_file() => return Ok(path),
-        Some(_) | None => {}
-    }
-
-    if let Some(path) = std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths)
-            .map(|directory| directory.join(if cfg!(windows) { "codex.exe" } else { "codex" }))
-            .find(|candidate| candidate.is_file())
-    }) {
-        return Ok(path);
-    }
-
-    #[cfg(unix)]
-    {
-        let shell = std::env::var("SHELL").unwrap_or("/bin/zsh".to_owned());
-        if let Ok(output) = std::process::Command::new(shell)
-            .args(["-lc", "command -v codex"])
-            .output()
-        {
-            let path = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
-            if output.status.success() && path.is_file() {
-                return Ok(path);
-            }
-        }
-    }
-
-    Err("Codex CLI was not found. Install it and run `codex login` first.".to_owned())
 }
 
 #[cfg(test)]

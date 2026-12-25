@@ -15,6 +15,7 @@ members = [
   "crates/newspaper",
   "crates/nowledge",
   "crates/oauth",
+  "crates/process",
   "crates/quotes",
   "crates/service-status",
   "crates/social",
@@ -39,16 +40,17 @@ rrule = "0.14"
 oauth2 = { version = "5", default-features = false }
 httparse = "1.10"
 oauth = { path = "crates/oauth" }
+process = { path = "crates/process" }
 regex = "1.13.1"
 url = "2.5"
 base64 = "0.23"
 der = "0.8"
 dotenvy = "0.15"
-dom_query = "0.29"
+dom_query = "0.30"
 html-escape = "0.3"
 dirs = "7"
 diesel = { version = "2.3", default-features = false, features = ["sqlite"] }
-libsqlite3-sys = { version = "0.38", features = ["bundled"] }
+libsqlite3-sys = { version = "0.40", features = ["bundled"] }
 dashboard = { path = "crates/dashboard" }
 database = { path = "crates/database" }
 futures-util = "0.3"
@@ -58,7 +60,7 @@ consumers = { path = "crates/consumers" }
 games = { path = "crates/games" }
 hmac = "0.13"
 md-5 = "0.11"
-qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
 markdown = { path = "crates/markdown" }
 md-dialect = { path = "crates/md-dialect" }
 music = { path = "crates/music" }
@@ -69,14 +71,14 @@ quotes = { path = "crates/quotes" }
 social = { path = "crates/social" }
 todo = { path = "crates/todo" }
 hex = "0.4"
-heic = { version = "0.1.6", features = ["av1"] }
+heic = { version = "0.2.1", features = ["av1", "backend-rust"] }
 http = "1"
 hyper-util = { version = "0.1", features = ["client-proxy-system"] }
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
-jiff = "0.2.35"
+jiff = "1.1"
 kamadak-exif = "0.6.1"
 keyring = "4.2.0"
-linkify = "0.11"
+linkify = "0.12"
 github = { path = "crates/github" }
 link-preview = { path = "crates/link-preview" }
 market-data = { path = "crates/market-data" }
@@ -95,7 +97,7 @@ reqwest = { version = "0.13", default-features = false, features = [
   "rustls",
   "stream",
 ] }
-rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = [
   "std",

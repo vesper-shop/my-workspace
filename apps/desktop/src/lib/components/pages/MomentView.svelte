@@ -290,8 +290,8 @@
 			<aside>
 			{#if editingPhotoId === selectedPhoto.id}
 				<div class="edit-fields">
-					<Label>Title<Input bind:value={editTitle} maxlength="120" /></Label>
-					<Label>Description<Textarea bind:value={editDescription} maxlength="500" rows="4" /></Label>
+					<Label>Title<Input bind:value={editTitle} maxlength={120} /></Label>
+					<Label>Description<Textarea bind:value={editDescription} maxlength={500} rows={4} /></Label>
 					<Label>Tags<Input bind:value={editTags} placeholder="travel, shanghai" /></Label>
 					<div class="edit-actions">
 						<Button variant="ghost" size="sm" disabled={mutating} onclick={() => (editingPhotoId = null)}>Cancel</Button>

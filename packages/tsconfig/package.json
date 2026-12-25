@@ -6,5 +6,8 @@
     "base.json",
     "svelte.json"
   ],
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@sveltejs/ts-content-mapper": "0.2.2"
+  }
 }

@@ -120,8 +120,7 @@ fn usage_window(window: Option<UsageResponseWindow>, duration_mins: u64) -> Opti
 }
 
 async fn read_credentials() -> Result<Credentials, String> {
-    let home = std::env::var_os("HOME")
-        .map(PathBuf::from)
+    let home = dirs::home_dir()
         .ok_or_else(|| "Could not locate the home directory for Claude Code".to_owned())?;
     let credentials_path = std::env::var_os("CLAUDE_CONFIG_DIR")
         .map(PathBuf::from)
@@ -158,7 +157,7 @@ async fn read_credentials_file(path: &Path) -> Result<Credentials, String> {
 
 #[cfg(target_os = "macos")]
 async fn read_keychain_credentials() -> Result<Option<Credentials>, String> {
-    let mut command = tokio::process::Command::new("/usr/bin/security");
+    let mut command = process::command("/usr/bin/security");
     command
         .args([
             "find-generic-password",
@@ -167,8 +166,7 @@ async fn read_keychain_credentials() -> Result<Option<Credentials>, String> {
             "-w",
         ])
         .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .kill_on_drop(true);
+        .stderr(Stdio::null());
     let output = tokio::time::timeout(KEYCHAIN_TIMEOUT, command.output())
         .await
         .map_err(|_| "Timed out while reading Claude Code credentials from Keychain".to_owned())?

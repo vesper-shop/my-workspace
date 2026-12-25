@@ -14,6 +14,7 @@ mod ledger;
 mod music;
 mod newspaper;
 mod nowledge;
+mod presence;
 mod protocol;
 mod settings;
 mod social;
@@ -85,6 +86,7 @@ pub fn run() {
         .manage(social::Social::default())
         .manage(music::Music::default())
         .manage(dashboard::Runtime::default())
+        .manage(presence::Presence::default())
         .manage(updater::UpdateState::default())
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_opener::init())
@@ -105,7 +107,13 @@ pub fn run() {
                 .suspend(window.app_handle());
         })
         .on_window_event(|window, event| {
-            if window.label() != "main" || !matches!(event, tauri::WindowEvent::Destroyed) {
+            if window.label() != "main" {
+                return;
+            }
+            if cfg!(windows) && matches!(event, tauri::WindowEvent::Resized(_)) {
+                sync_minimized_webview(window);
+            }
+            if !matches!(event, tauri::WindowEvent::Destroyed) {
                 return;
             }
             if let Some(runtime) = window.app_handle().try_state::<terminal::Runtime>() {
@@ -181,6 +189,7 @@ pub fn run() {
             dashboard::refresh_dashboard,
             dashboard::refresh_island,
             dashboard::set_dashboard_active,
+            presence::set_presence,
             dashboard::read_service_catalog,
             dashboard::read_layout,
             dashboard::reset_layout,
@@ -270,6 +279,24 @@ pub fn run() {
         }
         app.state::<chat::Runtime>().suspend(app);
     });
+}
+
+// WebView2 keeps rendering a minimized page and reports it as visible until its host hides it.
+fn sync_minimized_webview(window: &tauri::Window) {
+    let Some(main) = window.app_handle().get_webview_window(window.label()) else {
+        return;
+    };
+    let webview: &tauri::Webview = main.as_ref();
+    let result = window.is_minimized().and_then(|minimized| {
+        if minimized {
+            webview.hide()
+        } else {
+            webview.show()
+        }
+    });
+    if let Err(error) = result {
+        tracing::warn!(%error, "could not match the webview to the minimized window");
+    }
 }
 
 fn init_logging() -> Result<(), Box<dyn Error + Send + Sync>> {

@@ -148,52 +148,29 @@ fn parse(bytes: &[u8], default_username: &str) -> Result<Snapshot, String> {
     })
 }
 
-fn find_tailscale_binary() -> Result<PathBuf, String> {
-    let mut candidates: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|paths| {
-            std::env::split_paths(&paths)
-                .map(|path| {
-                    path.join(if cfg!(windows) {
-                        "tailscale.exe"
-                    } else {
-                        "tailscale"
-                    })
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    #[cfg(unix)]
-    candidates.extend(
-        [
-            "/opt/homebrew/bin/tailscale",
-            "/usr/local/bin/tailscale",
-            "/usr/bin/tailscale",
-            "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
-        ]
-        .map(PathBuf::from),
-    );
-    #[cfg(windows)]
-    if let Some(path) = std::env::var_os("ProgramFiles") {
-        candidates.push(PathBuf::from(path).join("Tailscale/tailscale.exe"));
+async fn binary() -> Result<PathBuf, String> {
+    if let Some(path) = process::locate("tailscale", None).await? {
+        return Ok(path);
     }
-    candidates
-        .into_iter()
-        .find(|path| path.is_file())
-        .ok_or_else(|| {
-            "Tailscale CLI was not found. Install and sign in to Tailscale, then refresh.".into()
-        })
+    // The macOS and Windows apps ship the CLI without adding it to PATH.
+    let bundled = if cfg!(windows) {
+        std::env::var_os("ProgramFiles")
+            .map(|path| PathBuf::from(path).join("Tailscale/tailscale.exe"))
+    } else {
+        Some("/Applications/Tailscale.app/Contents/MacOS/Tailscale".into())
+    };
+    bundled.filter(|path| path.is_file()).ok_or_else(|| {
+        "Tailscale CLI was not found. Install and sign in to Tailscale, then refresh.".into()
+    })
 }
 
 pub(super) async fn discover() -> Result<Snapshot, String> {
-    let mut command = tokio::process::Command::new(find_tailscale_binary()?);
+    let mut command = process::command(binary().await?);
     command
         .args(["status", "--json"])
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::piped())
-        .stderr(std::process::Stdio::null())
-        .kill_on_drop(true);
-    #[cfg(windows)]
-    command.creation_flags(0x08000000);
+        .stderr(std::process::Stdio::null());
     tokio::time::timeout(Duration::from_secs(8), async {
         let mut child = command
             .spawn()

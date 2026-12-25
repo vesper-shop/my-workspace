@@ -71,7 +71,7 @@
 			if (active) void refresh();
 		});
 		void listener.then(() => { if (active && date === selectedDate) void refresh(); });
-		const timer = setInterval(() => void refresh(), 60_000);
+		const timer = setInterval(() => { if (!document.hidden) void refresh(); }, 60_000);
 		const focus = () => void refresh();
 		window.addEventListener("focus", focus);
 		return () => { active = false; disposed = true; ++revision; clearInterval(timer); window.removeEventListener("focus", focus); void listener.then((stop) => stop()); void rollover.then((stop) => stop()); };

@@ -3,10 +3,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{collections::HashMap, process::Stdio, time::Duration};
-use tokio::{
-    process::{Child, Command},
-    sync::mpsc,
-};
+use tokio::{process::Child, sync::mpsc};
 use tokio_util::codec::{FramedRead, FramedWrite, LinesCodec};
 
 const MAX_RECORD: usize = 16 * 1024 * 1024;
@@ -52,36 +49,11 @@ struct ExtensionRequest {
 }
 
 pub(super) async fn start_process(directory: &std::path::Path) -> Result<Child, String> {
-    let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".into());
-    let output = tokio::time::timeout(
-        Duration::from_secs(5),
-        Command::new(shell)
-            .args(["-lc", "printf '%s\\n' \"$PATH\"; command -v pi"])
-            .kill_on_drop(true)
-            .output(),
-    )
-    .await
-    .map_err(|_| "Resolving Pi timed out.")?
-    .map_err(|_| "Could not open the login shell to find Pi.")?;
-    if !output.status.success() {
-        return Err(
-            "Pi was not found. Install it system-wide and make it available in your login shell."
-                .into(),
-        );
-    }
-    let output =
-        String::from_utf8(output.stdout).map_err(|_| "Pi returned an invalid executable path.")?;
-    let mut lines = output.lines().rev();
-    let executable = lines
-        .next()
-        .ok_or("Pi was not found in your login shell.")?;
-    let path = lines
-        .next()
-        .ok_or("The login shell did not provide PATH.")?;
-    if !std::path::Path::new(executable).is_absolute() {
-        return Err("The resolved Pi executable must be an absolute path.".into());
-    }
-    let mut command = Command::new(executable);
+    let executable = process::locate("pi", None).await?.ok_or(
+        "Pi was not found. Install it system-wide and make it available in your login shell.",
+    )?;
+    let path = process::search_path().await?;
+    let mut command = process::command(executable);
     command
         .args([
             "--mode",
@@ -98,8 +70,7 @@ pub(super) async fn start_process(directory: &std::path::Path) -> Result<Child, 
         .current_dir(directory)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .kill_on_drop(true);
+        .stderr(Stdio::null());
     command.spawn().map_err(|_| {
         "Could not start the system Pi executable. Check Pi and Node installation.".into()
     })
@@ -267,12 +238,11 @@ mod tests {
     use tokio::sync::oneshot;
 
     fn fake_pi(script: &str) -> Child {
-        Command::new("/bin/sh")
+        process::command("/bin/sh")
             .args(["-c", script])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .kill_on_drop(true)
             .spawn()
             .unwrap()
     }

@@ -198,7 +198,7 @@ export function createMomentSession(context: {
 	onMount(() => {
 		void tags.refresh();
 		function poll() {
-			if (!context.active) return;
+			if (!context.active || document.hidden) return;
 			void tags.refresh();
 			if (!loading && context.mainElement !== null && context.mainElement.scrollTop < 200)
 				void load();

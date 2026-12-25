@@ -35,6 +35,7 @@
 
 	const RADIUS = 120;
 	const HEIGHT = 95;
+	const ROTATION_INTERVAL = 30;
 	const vertexShader = `
 		attribute float size;
 		attribute vec3 tint;
@@ -112,6 +113,14 @@
 		let labelled: Spot[] = [];
 		let hovered: Spot | null = null;
 		let pressed: { x: number; y: number } | null = null;
+		let settling = true;
+		let frame = 0;
+		let renderedAt = performance.now();
+
+		function schedule() {
+			if (frame === 0) frame = requestAnimationFrame(render);
+		}
+		controls.addEventListener("change", schedule);
 
 		function drawLines() {
 			const place = (edges: Array<[Spot, Spot]>) => new BufferAttribute(new Float32Array(edges.flatMap(([from, to]) => [from.x, from.height * HEIGHT, from.z, to.x, to.height * HEIGHT, to.z])), 3);
@@ -144,6 +153,7 @@
 			geometry.setAttribute("tint", tints);
 			geometry.setAttribute("opacity", opacities);
 			geometry.setAttribute("size", new BufferAttribute(new Float32Array(spots.map((spot) => 1.3 + Math.sqrt(spot.node.degree) * 0.75)), 1));
+			settling = true;
 			layer = { spots, index: new Map(spots.map((spot) => [spot.node.id, spot])), positions, tints, opacities };
 		});
 
@@ -192,6 +202,8 @@
 				.slice(0, 6);
 			if (chosen === undefined) destination.copy(home);
 			else destination.set(chosen.x, chosen.target * HEIGHT, chosen.z);
+			settling = true;
+			schedule();
 		});
 
 		$effect(() => {
@@ -207,27 +219,33 @@
 				gridMaterial.depthWrite = false;
 			}
 			scene.add(grid);
+			schedule();
 		});
 
-		let frame = 0;
-		function render() {
-			frame = requestAnimationFrame(render);
+		function render(time: number) {
+			frame = 0;
+			const elapsed = time - renderedAt;
+			// The idle rotation is too slow for the full display rate to show.
+			if (controls.autoRotate && !settling && elapsed < ROTATION_INTERVAL) return schedule();
+			renderedAt = time;
 			const current = layer;
-			if (current !== null) {
-				let moving = false;
+			if (current !== null && settling) {
+				settling = false;
 				for (const spot of current.spots) {
 					const delta = spot.target - spot.height;
 					if (Math.abs(delta) > 0.0005) {
 						spot.height += delta * 0.1;
-						moving = true;
+						settling = true;
 					}
 					current.positions.setY(spot.slot, spot.height * HEIGHT);
 				}
 				current.positions.needsUpdate = true;
-				if (moving) drawLines();
+				drawLines();
+				if (settling) schedule();
 			}
 			controls.target.lerp(destination, reduced ? 1 : 0.08);
-			controls.update();
+			// Damping would turn the time spent hidden into a fast spin.
+			controls.update(Math.min(elapsed, 100) / 1000);
 			renderer.render(scene, camera);
 			const width = renderer.domElement.clientWidth;
 			const height = renderer.domElement.clientHeight;
@@ -249,7 +267,7 @@
 			});
 			overlay = { labels: shownLabels, ticks };
 		}
-		render();
+		schedule();
 
 		const resize = new ResizeObserver(() => {
 			const width = container.clientWidth;
@@ -258,6 +276,7 @@
 			camera.aspect = width / Math.max(1, height);
 			camera.updateProjectionMatrix();
 			uniforms.scale.value = (height * renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+			schedule();
 		});
 		resize.observe(container);
 		const themes = new MutationObserver(() => {
@@ -268,10 +287,15 @@
 			pressed = { x: event.clientX, y: event.clientY };
 		});
 		renderer.domElement.addEventListener("pointermove", (event) => {
-			if (event.buttons === 0) hovered = pick(event);
+			if (event.buttons !== 0) return;
+			const spot = pick(event);
+			if (spot === hovered) return;
+			hovered = spot;
+			schedule();
 		});
 		renderer.domElement.addEventListener("pointerleave", () => {
 			hovered = null;
+			schedule();
 		});
 		renderer.domElement.addEventListener("pointerup", (event) => {
 			if (pressed === null || Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 4 || layer === null) return;

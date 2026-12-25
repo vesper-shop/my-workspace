@@ -171,7 +171,7 @@ export function createKnowledgeSession(context: {
 
 	onMount(() => {
 		function poll() {
-			if (!context.active) return;
+			if (!context.active || document.hidden) return;
 			if (!loading && context.mainElement !== null && context.mainElement.scrollTop < 200)
 				void load(null, true);
 		}

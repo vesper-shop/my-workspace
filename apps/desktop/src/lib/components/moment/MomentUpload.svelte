@@ -215,8 +215,8 @@
 				<button type="button" disabled={uploading} onclick={clearFile} aria-label="Remove selected image"><X size={14} /></button>
 			</div>
 			<div class="fields">
-				<Label>Title<Input bind:value={title} maxlength="120" /></Label>
-				<Label>Description<Textarea bind:value={description} maxlength="500" rows="2" /></Label>
+				<Label>Title<Input bind:value={title} maxlength={120} /></Label>
+				<Label>Description<Textarea bind:value={description} maxlength={500} rows={2} /></Label>
 				<Label>Tags<Input bind:value={tagText} placeholder="travel, shanghai" /></Label>
 				{#if tags.length > 0}
 					<div class="upload-tags" aria-label="Tags to publish">

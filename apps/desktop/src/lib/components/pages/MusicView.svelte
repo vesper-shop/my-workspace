@@ -234,7 +234,7 @@
 			if (playback?.playing !== true || selectedTrack === null) return;
 			progressMs = Math.min(selectedTrack.durationMs, progressMs + 500);
 		}, 500);
-		const syncTimer = window.setInterval(() => void syncPlayback(), 5_000);
+		const syncTimer = window.setInterval(() => { if (!document.hidden) void syncPlayback(); }, 5_000);
 		return () => {
 			tracksRequest += 1;
 			playbackRequest += 1;

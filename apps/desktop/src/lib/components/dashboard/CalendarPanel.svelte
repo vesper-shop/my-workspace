@@ -69,7 +69,7 @@
 			if (results.some((result) => result.status === "rejected")) liveError = "Live calendar updates are unavailable. Completion refreshes every minute and on focus.";
 			void refresh();
 		});
-		const timer = setInterval(() => void refresh(), 60_000);
+		const timer = setInterval(() => { if (!document.hidden) void refresh(); }, 60_000);
 		const focus = () => void refresh();
 		window.addEventListener("focus", focus);
 		return () => { active = false; ++revision; clearInterval(timer); window.removeEventListener("focus", focus); void listeners.then((stops) => stops.forEach((stop) => { if (stop.status === "fulfilled") stop.value(); })); };

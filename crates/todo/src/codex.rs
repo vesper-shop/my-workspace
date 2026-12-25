@@ -146,7 +146,7 @@ fn project_reset(
     if timestamp == end {
         return Ok(None);
     }
-    let local = timestamp.to_zoned(zone.clone());
+    let local = timestamp.to_zoned_datetime(zone.clone());
     let title = match reset.reset_type {
         ResetType::Regular => "Codex usage reset",
         ResetType::Banked => "Codex reset credit",
@@ -192,11 +192,11 @@ fn bounds(date: &str, zone: &TimeZone) -> Result<(Timestamp, Timestamp), Error> 
     let tomorrow = day.tomorrow().map_err(|_| Error::DateOverflow)?;
     let start = day
         .at(0, 0, 0, 0)
-        .to_zoned(zone.clone())
+        .to_zoned_datetime(zone.clone())
         .map_err(|_| Error::Codex("could not determine the local day".into()))?;
     let end = tomorrow
         .at(0, 0, 0, 0)
-        .to_zoned(zone.clone())
+        .to_zoned_datetime(zone.clone())
         .map_err(|_| Error::Codex("could not determine the next local day".into()))?;
     Ok((start.timestamp(), end.timestamp()))
 }

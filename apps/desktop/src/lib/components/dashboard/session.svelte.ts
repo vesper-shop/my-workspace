@@ -338,7 +338,7 @@ export function createDashboardSession(
 			else void loadTodos();
 		});
 		const todoTimer = window.setInterval(() => {
-			if (isActive() && !todos.loading) void refreshPlanner();
+			if (isActive() && !document.hidden && !todos.loading) void refreshPlanner();
 		}, 60_000);
 		const focus = () => {
 			if (isActive()) void refreshPlanner();

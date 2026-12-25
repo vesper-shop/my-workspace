@@ -3,7 +3,7 @@
 ## Prerequisites
 
 Use Rust `1.95` or newer, Node.js `^22.18.0 || ^24.11.0 || >=26.0.0`,
-pnpm `12.6.0` (pinned in `package.json`), and the platform
+pnpm at the version pinned in `package.json`, and the platform
 build dependencies required by Tauri v2. The desktop app requires macOS 12 or newer on Mac.
 UGOS requires Tailscale with MagicDNS.
 
@@ -145,8 +145,8 @@ Rust stores and rotates the grants. The UI accepts no Client Secret or manually 
 
 Install the official `ntn` CLI and run `ntn login`. Save the view link, including `?v=...`, in Settings.
 Table views need exactly one Date property.
-Clear the link to disconnect. Desktop finds `ntn` on PATH or in `~/.local/bin`, `/opt/homebrew/bin`,
-and `/usr/local/bin`. Vesper stores the view link; `ntn` owns login, and task completion stays local.
+Clear the link to disconnect. Desktop finds `ntn` on PATH or the login shell's PATH.
+Vesper stores the view link; `ntn` owns login, and task completion stays local.
 
 Codex Resets is a separate public calendar source: enable it in Settings without credentials.
 Its source preference belongs to Todo. Neither calendar source configures AI credit reads.
@@ -179,9 +179,10 @@ and playback behavior are documented in [Music](MUSIC.md#qq-music-lifecycle).
 ## Dependency updates
 
 Keep manifests and lockfiles synchronized. librespot's `vergen-gitcl` 1.x requires `vergen` 9.0.6,
-and `grammers-crypto` 0.10 requires `glass_pumpkin` 2.0.0-rc0 because later shared types fail to compile.
-Keep `@vitest/coverage-v8` aligned with Vite Plus's bundled Vitest (`5.0.1` for Vite Plus
-`1.0.0`). Reassess these constraints when upgrading the owning dependencies.
+because later shared types fail to compile, and its playback crate requires `rodio` 0.21. Diesel limits
+`libsqlite3-sys` to 0.40, which limits `rusqlite` to 0.43. Keep `@vitest/coverage-v8` and the `vite`
+override aligned with the versions Vite Plus bundles. Reassess these constraints when upgrading the
+owning dependencies.
 
 ## Verification
 

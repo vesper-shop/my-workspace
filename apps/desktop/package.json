@@ -17,8 +17,8 @@
     "test": "vp test --run"
   },
   "dependencies": {
-    "@lucide/svelte": "1.91.0",
-    "@milkdown/kit": "7.25.0",
+    "@lucide/svelte": "1.96.0",
+    "@milkdown/kit": "7.26.1",
     "@my-workspace/ui": "workspace:*",
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-opener": "2.7.3",
@@ -27,24 +27,24 @@
     "d3-force": "3.0.1",
     "d3-selection": "3.0.1",
     "d3-zoom": "3.0.1",
-    "mermaid": "12.4.1",
+    "mermaid": "13.0.0",
     "remark-frontmatter": "5.0.0",
-    "three": "0.187.0",
+    "three": "0.188.0",
     "thumbhash": "0.1.1"
   },
   "devDependencies": {
     "@my-workspace/tsconfig": "workspace:*",
-    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
     "@tailwindcss/vite": "4.3.5",
-    "@tauri-apps/cli": "2.13.0",
+    "@tauri-apps/cli": "2.13.1",
     "@types/d3-force": "3.0.10",
     "@types/d3-selection": "3.0.14",
     "@types/d3-zoom": "3.0.9",
     "@types/mdast": "4.0.4",
-    "@types/three": "0.187.0",
+    "@types/three": "0.188.0",
     "happy-dom": "21.0.4",
-    "svelte": "5.60.2",
-    "svelte-check": "4.8.0",
+    "svelte": "5.63.0",
+    "svelte-check": "4.8.2",
     "tailwindcss": "4.3.5"
   }
 }

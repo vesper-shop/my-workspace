@@ -110,7 +110,9 @@ export function createLedgerSession() {
 		});
 		const focus = () => void load();
 		window.addEventListener("focus", focus);
-		const timer = window.setInterval(() => void load(), 60_000);
+		const timer = window.setInterval(() => {
+			if (!document.hidden) void load();
+		}, 60_000);
 		return () => {
 			disposed = true;
 			++revision;

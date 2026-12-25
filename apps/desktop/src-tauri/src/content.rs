@@ -326,7 +326,7 @@ pub(crate) async fn read_channel(
 ) -> CommandResponse<ChannelView> {
     let paginated = query.cursor.is_some();
     let started = Instant::now();
-    let channel = match Channel::try_from(query.channel.as_str()) {
+    let channel = match query.channel.parse::<Channel>() {
         Ok(channel) => channel,
         Err(error) => return Err::<ChannelView, _>(error).into(),
     };

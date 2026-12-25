@@ -120,6 +120,10 @@
 	let updateModalOpen = $state(false);
 	let locked = $state(true);
 	const terminals = createTerminalSession(() => locked);
+	let visibility = $state(document.visibilityState);
+	$effect(() => {
+		void invoke<CommandResponse<null>>("set_presence", { present: !locked && visibility === "visible" });
+	});
 	function openTerminal(target: TerminalTarget) {
 		terminals.open(target);
 		void select("terminal");
@@ -247,6 +251,8 @@
 		};
 	});
 </script>
+
+<svelte:document bind:visibilityState={visibility} />
 
 <svelte:head>
 	<title>Vesper</title>

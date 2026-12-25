@@ -7,9 +7,10 @@ source state and renders independent loading and errors. Storage rules belong to
 ## Data flow
 
 The Dashboard session activates the Rust runtime and receives source events. Reads run concurrently
-behind per-source locks: scheduled reads skip busy sources, while explicit refresh waits and reads
-again. Leaving Dashboard cancels its queued and active reads. Missing widgets do not trigger
-credentials, CLI processes, or OAuth renewal; structural layout errors fail before provider I/O.
+behind per-source locks: scheduled reads skip busy sources, while explicit refresh waits and reads again.
+Scheduled reads pause while the window is hidden, covered, minimized or locked; each overdue source reads
+once when it returns. Leaving Dashboard cancels its queued and active reads. Missing widgets do not
+trigger credentials, CLI processes, or OAuth renewal; structural layout errors fail before provider I/O.
 
 | Source                                        | Active-route refresh                        |
 | --------------------------------------------- | ------------------------------------------- |
@@ -24,11 +25,12 @@ Dashboard entry and refresh also read the selected Todo date. Provider failures 
 content and remain local to the affected source.
 
 While unlocked, the sidebar polls `tailscale status --json` every 30 seconds and on refresh,
-independently of the active route. It lists `tag:server` peers, including offline servers, and excludes
-the local device. Names prefer the short MagicDNS alias, then hostname, then IP. Online indicates
-tailnet connectivity, not SSH readiness. Discovery failures retain peers with unknown status and
-block new SSH connections until recovery. A local tailnet identity change closes remote terminals.
-The separate This device entry above the peer list opens a local terminal independently of discovery.
+independently of the active route. Without an open remote terminal it also pauses with the window. It
+lists `tag:server` peers, including offline servers, and excludes the local device. Names prefer the
+short MagicDNS alias, then hostname, then IP. Online indicates tailnet connectivity, not SSH readiness.
+Discovery failures retain peers with unknown status and block new SSH connections until recovery. A local
+tailnet identity change closes remote terminals. The separate This device entry above the peer list opens
+a local terminal independently of discovery.
 
 ## Widget layout
 
@@ -53,7 +55,8 @@ once a minute. App Lock closes the island; verification WebViews receive no acco
 ## Current device
 
 `sysinfo` reports CPU, memory, network, and startup-filesystem capacity in decimal GB. APFS volumes
-sharing that capacity are not summed. Vesper reads capacity from the operating system and does not
+sharing that capacity are not summed. Capacity refreshes once a minute because listing volumes costs
+more than every other reading combined. Vesper reads capacity from the operating system and does not
 walk directories or estimate file categories. The storage card opens the operating system's storage
 settings on macOS and Windows for category details; other platforms report that users should open
 their disk utility. Opening settings is explicit and failures remain visible in the card.
@@ -198,8 +201,9 @@ request URLs that can contain session tokens.
 
 Codex, Grok, Copilot, and DimAgent coalesce requests and cache success and failure for five
 minutes; cancelled reads are not cached. CLI path overrides are `CODEX_BINARY`, `GROK_BINARY`,
-`GITHUB_CLI_BINARY`, and `DIM_BINARY`. Grok discovery checks PATH, then the official installer's
-`~/.grok/bin/grok`, because desktop launches do not inherit the login shell PATH.
+`GITHUB_CLI_BINARY`, and `DIM_BINARY`. Every CLI is looked up on PATH, then on the login shell's PATH,
+because desktop launches do not inherit it. Grok finally checks the official installer's
+`~/.grok/bin/grok`.
 Claude reads Claude Code's Keychain item on macOS in both debug and release builds, then falls back
 to its local credential file only when the Keychain item is missing. Other platforms read the file.
 Copilot preserves unlimited quotas and falls back to the account reset date when a row has none.

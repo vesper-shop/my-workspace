@@ -2,7 +2,6 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
-use tokio::process::Command;
 
 const QUERY_TIMEOUT: Duration = Duration::from_secs(15);
 const RECENT_ACTIVITY_LIMIT: usize = 3;
@@ -309,13 +308,8 @@ async fn run_gh(
     timeout_message: &str,
     failure_message: &str,
 ) -> Result<std::process::Output, String> {
-    let mut command = Command::new(binary);
-    command
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
+    let mut command = process::command(binary);
+    command.args(args).stdin(Stdio::null());
     let output = tokio::time::timeout(QUERY_TIMEOUT, command.output())
         .await
         .map_err(|_| timeout_message.to_owned())?
@@ -327,7 +321,7 @@ async fn run_gh(
 }
 
 pub async fn read() -> Result<GithubSnapshot, String> {
-    let binary = resolve_gh_binary()?;
+    let binary = binary().await?;
     let query = format!("query={GITHUB_QUERY}");
     let args = ["api", "--hostname", "github.com", "graphql", "-f", &query];
     let (output, notifications) = tokio::join!(
@@ -404,7 +398,7 @@ fn parse_notifications(bytes: &[u8]) -> Result<GithubNotifications, String> {
 }
 
 pub async fn read_repository(repository: &str) -> Result<RepositorySnapshot, String> {
-    let binary = resolve_gh_binary()?;
+    let binary = binary().await?;
     let endpoint = format!("repos/{repository}");
     let output = run_gh(
         &binary,
@@ -517,35 +511,11 @@ fn parse_snapshot(
     })
 }
 
-fn resolve_gh_binary() -> Result<PathBuf, String> {
-    match std::env::var_os("GITHUB_CLI_BINARY").map(PathBuf::from) {
-        Some(path) if path.is_file() => return Ok(path),
-        Some(_) | None => {}
-    }
-
-    if let Some(path) = std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths)
-            .map(|directory| directory.join(if cfg!(windows) { "gh.exe" } else { "gh" }))
-            .find(|candidate| candidate.is_file())
-    }) {
-        return Ok(path);
-    }
-
-    #[cfg(unix)]
-    {
-        let shell = std::env::var("SHELL").unwrap_or("/bin/zsh".to_owned());
-        if let Ok(output) = std::process::Command::new(shell)
-            .args(["-lc", "command -v gh"])
-            .output()
-        {
-            let path = PathBuf::from(String::from_utf8_lossy(&output.stdout).trim());
-            if output.status.success() && path.is_file() {
-                return Ok(path);
-            }
-        }
-    }
-
-    Err("GitHub CLI was not found. Install `gh` and run `gh auth login` first.".to_owned())
+async fn binary() -> Result<PathBuf, String> {
+    let configured = std::env::var_os("GITHUB_CLI_BINARY").map(PathBuf::from);
+    process::locate("gh", configured).await?.ok_or_else(|| {
+        "GitHub CLI was not found. Install `gh` and run `gh auth login` first.".to_owned()
+    })
 }
 
 #[cfg(test)]

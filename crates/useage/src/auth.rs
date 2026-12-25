@@ -23,7 +23,7 @@ struct ModelProvider {
 pub(crate) async fn api_key(provider_id: &str) -> Result<String, String> {
     let agent_directory = std::env::var_os("PI_CODING_AGENT_DIR")
         .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".pi/agent")))
+        .or_else(|| dirs::home_dir().map(|home| home.join(".pi/agent")))
         .ok_or_else(|| "Could not locate the pi agent directory".to_owned())?;
 
     let auth_path = agent_directory.join("auth.json");

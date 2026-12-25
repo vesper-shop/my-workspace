@@ -2,6 +2,7 @@ use crate::api::memos::MemoView;
 use serde::Serialize;
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
+use std::str::FromStr;
 
 use crate::api::moment::Photo;
 
@@ -12,10 +13,10 @@ pub enum Channel {
     Knowledge,
 }
 
-impl TryFrom<&str> for Channel {
-    type Error = ConsumerError;
+impl FromStr for Channel {
+    type Err = ConsumerError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
             "memos" => Ok(Self::Memos),
             "moment" => Ok(Self::Moment),

@@ -397,6 +397,14 @@ impl Sessions {
         }
     }
 
+    pub(super) fn has_remote(&self) -> bool {
+        self.0
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .values()
+            .any(|session| session.node_id.is_some())
+    }
+
     pub(super) fn close_remote(&self) {
         self.0
             .lock()

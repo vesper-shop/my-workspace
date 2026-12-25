@@ -474,6 +474,10 @@ it("follows the mount lifecycle", async () => {
 	window.dispatchEvent(new Event("focus"));
 	await vi.advanceTimersByTimeAsync(60_000);
 	expect(dates()).toHaveLength(length + 2);
+	const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+	await vi.advanceTimersByTimeAsync(60_000);
+	expect(dates()).toHaveLength(length + 2);
+	hidden.mockRestore();
 	for (const unmount of unmounts) unmount();
 	expect(invoke).toHaveBeenLastCalledWith("set_dashboard_active", { active: false });
 	window.dispatchEvent(new Event("focus"));

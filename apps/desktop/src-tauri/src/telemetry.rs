@@ -1,11 +1,15 @@
 use std::collections::VecDeque;
 use std::sync::{LazyLock, Mutex};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
-use sysinfo::{Disks, Networks, System};
+use sysinfo::{
+    CpuRefreshKind, DiskRefreshKind, Disks, MemoryRefreshKind, Networks, RefreshKind, System,
+};
 
 const HISTORY_LIMIT: usize = 60;
+// Listing volumes costs more than every other reading together, and capacity moves slowly.
+const STORAGE_INTERVAL: Duration = Duration::from_secs(60);
 static MONITOR: LazyLock<Result<Mutex<Monitor>, String>> = LazyLock::new(|| {
     Monitor::new()
         .map(Mutex::new)
@@ -50,7 +54,7 @@ struct NetworkSample {
 
 struct Monitor {
     system: System,
-    disks: Disks,
+    storage: Option<(Instant, Option<crate::storage::Capacity>)>,
     networks: Networks,
     last_network_refresh: Instant,
     cpu_history: VecDeque<PercentSample>,
@@ -60,11 +64,15 @@ struct Monitor {
 
 impl Monitor {
     fn new() -> Result<Self, sysinfo::Error> {
-        let system = System::new_all()?;
+        let system = System::new_with_specifics(
+            RefreshKind::nothing()
+                .with_cpu(CpuRefreshKind::nothing().with_usage())
+                .with_memory(MemoryRefreshKind::everything()),
+        )?;
         std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
         Ok(Self {
             system,
-            disks: Disks::new_with_refreshed_list()?,
+            storage: None,
             networks: Networks::new_with_refreshed_list()?,
             last_network_refresh: Instant::now(),
             cpu_history: VecDeque::new(),
@@ -76,7 +84,6 @@ impl Monitor {
     fn sample(&mut self) -> Result<Snapshot, String> {
         self.system.refresh_cpu_usage();
         self.system.refresh_memory();
-        self.disks.refresh(true);
         self.networks.refresh(true);
 
         let sampled_at = SystemTime::now()
@@ -102,7 +109,18 @@ impl Monitor {
             total_bytes: total_memory,
             sampled_at,
         };
-        let storage = crate::storage::capacity(&self.disks, sampled_at);
+        let storage = match &self.storage {
+            Some((read_at, storage)) if read_at.elapsed() < STORAGE_INTERVAL => storage.clone(),
+            _ => {
+                let disks = Disks::new_with_refreshed_list_specifics(
+                    DiskRefreshKind::nothing().with_storage(),
+                )
+                .map_err(|error| format!("Could not read storage capacity: {error}"))?;
+                let storage = crate::storage::capacity(&disks, sampled_at);
+                self.storage = Some((Instant::now(), storage.clone()));
+                storage
+            }
+        };
         let network = NetworkSample {
             receive_rate: self
                 .networks

@@ -93,3 +93,26 @@ async fn absent_widgets() {
         CommandResponse::Failed { .. }
     ));
 }
+
+#[tokio::test(start_paused = true)]
+async fn hidden_window_polling() {
+    let (present, presence) = watch::channel(true);
+    let polls = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&polls);
+    let task = tokio::spawn(schedule(presence, move |sources| {
+        recorded.lock().unwrap().push(sources.len());
+    }));
+    let settled = async |duration| {
+        tokio::time::sleep(duration).await;
+        std::mem::take(&mut *polls.lock().unwrap())
+    };
+
+    assert_eq!(settled(Duration::from_secs(5)).await, [2, 2]);
+    present.send_replace(false);
+    assert!(settled(Duration::from_secs(3600)).await.is_empty());
+    present.send_replace(true);
+    let mut resumed = settled(Duration::from_millis(1)).await;
+    resumed.sort_unstable();
+    assert_eq!(resumed, [1, 2, 11]);
+    task.abort();
+}

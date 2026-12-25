@@ -22,6 +22,7 @@ repository does not host a cloud application backend.
 | `crates/newspaper`      | AIHOT daily reads with ETag revalidation                              |
 | `crates/nowledge`       | Remote Nowledge Mem credentials, graph overview and memory reads      |
 | `crates/oauth`          | Shared OAuth PKCE, loopback callbacks and token transport             |
+| `crates/process`        | Installed CLI lookup and background child processes                   |
 | `crates/games`          | Game accounts, daily notes, Steam and pull archives                   |
 | `crates/github`         | GitHub CLI dashboard and repository reads                             |
 | `crates/link-preview`   | SSRF-safe link metadata and fixed-endpoint X previews                 |
@@ -65,19 +66,21 @@ music-cover URI schemes.
 their views and `session.svelte.ts` state; `pages` composes complete routes and `layout` holds shell
 controls. Reusable primitives belong to `packages/ui`. [Design](DESIGN.md) defines presentation.
 
-Content sessions survive page mounts within a WebView. Chat instead discards its conversation and
-draft on navigation. Rust supplies an initial content snapshot; a feature
-accepts it only if a later read or write has not superseded it. Request generations reject stale
-responses, successful writes invalidate older reads, and failed refreshes retain settled data with
-an error. Content drafts survive navigation and preserve edits made during saves. Credential changes reset
-only the affected feature. Memos, Moment and Knowledge revalidate on each visit, window focus and a
-minute tick near the top of the feed; Memos keeps already loaded pages and applied filters across mounts,
-and its background polls revalidate tags only after ten minutes because writes refresh them directly.
-Moment image keys are never reused, so deleting a photo leaves the asset cache intact.
+Content sessions survive page mounts within a WebView. Chat instead discards its conversation and draft
+on navigation. Rust supplies an initial content snapshot; a feature accepts it only if a later read or
+write has not superseded it. Request generations reject stale responses, successful writes invalidate
+older reads, and failed refreshes retain settled data with an error. Content drafts survive navigation
+and preserve edits made during saves. Credential changes reset only the affected feature. Memos, Moment
+and Knowledge revalidate on each visit, window focus and a minute tick while the window is visible and
+the feed is near the top. Memos keeps already loaded pages and applied filters across mounts, and its
+background polls revalidate tags only after ten minutes because writes refresh them directly. Moment
+image keys are never reused, so deleting a photo leaves the asset cache intact.
 
 Dashboard and Dynamic Island share `WidgetContent` and feature panels. The Rust runtime owns source
-polling and per-source request locks; the WebView holds typed projections. The island starts hidden
-on every application launch and opens only after an explicit visibility action with a pinned widget.
+polling and per-source request locks; the WebView holds typed projections. The main WebView reports
+whether it is visible and unlocked through `presence.rs`, and Rust polling waits for it. WebView2 does
+not notice minimizing, so on Windows the shell hides the WebView with its window. The island starts
+hidden on every application launch and opens only after an explicit visibility action with a pinned widget.
 Opening it reads only that widget's sources, concurrently for composite widgets. Layout records
 preserve invalid widget configurations for repair while rejecting dangling references.
 [Dashboard](DASHBOARD.md) owns scheduling and source contracts.

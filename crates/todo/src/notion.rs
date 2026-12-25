@@ -1,10 +1,9 @@
 use crate::{Details, Error, Item};
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
-use tokio::process::Command;
 pub mod configuration;
 
 use configuration::Configuration;
@@ -102,7 +101,12 @@ struct DateRange {
 
 pub(crate) async fn read(configuration: &Configuration) -> Result<Vec<Item>, Error> {
     let view_id = configuration.view_id()?;
-    let binary = binary()?;
+    let binary = process::locate("ntn", None)
+        .await
+        .map_err(Error::Notion)?
+        .ok_or_else(|| {
+            Error::Notion("ntn CLI was not found; install it and run `ntn login`".into())
+        })?;
     let view_path = format!("/v1/views/{view_id}");
     let view: View = request(&binary, "GET", &view_path, None).await?;
     let property = match view
@@ -272,29 +276,6 @@ async fn load_pages(
         .collect())
 }
 
-fn binary() -> Result<PathBuf, Error> {
-    let name = if cfg!(windows) { "ntn.exe" } else { "ntn" };
-    let mut paths: Vec<PathBuf> = std::env::var_os("PATH")
-        .map(|paths| std::env::split_paths(&paths).collect())
-        .unwrap_or_default();
-    // Finder-launched apps do not inherit the user's shell PATH.
-    if let Some(home) = dirs::home_dir() {
-        paths.push(home.join(".local/bin"));
-        paths.push(home.join(".local/share/mise/shims"));
-    }
-    paths.extend([
-        PathBuf::from("/opt/homebrew/bin"),
-        PathBuf::from("/usr/local/bin"),
-    ]);
-    paths
-        .into_iter()
-        .map(|path| path.join(name))
-        .find(|path| path.is_file())
-        .ok_or_else(|| {
-            Error::Notion("ntn CLI was not found; install it and run `ntn login`".into())
-        })
-}
-
 async fn request<T: serde::de::DeserializeOwned>(
     binary: &Path,
     method: &str,
@@ -302,11 +283,10 @@ async fn request<T: serde::de::DeserializeOwned>(
     body: Option<&serde_json::Value>,
 ) -> Result<T, Error> {
     tokio::time::sleep(REQUEST_INTERVAL).await;
-    let mut command = Command::new(binary);
+    let mut command = process::command(binary);
     command
         .args(["api", path, "-X", method, "--notion-version", "2026-03-11"])
-        .stdin(Stdio::null())
-        .kill_on_drop(true);
+        .stdin(Stdio::null());
     if let Some(body) = body {
         command.args(["--data", &body.to_string()]);
     }
@@ -409,7 +389,7 @@ fn local_date(value: &str, zone: Option<&str>) -> Result<(String, Option<String>
                 .map_err(|_| Error::Notion("calendar entry has an invalid local date".into()))?;
             let zone = jiff::tz::TimeZone::get(zone)
                 .map_err(|_| Error::Notion("calendar entry has an invalid time zone".into()))?;
-            date.to_zoned(zone)
+            date.to_zoned_datetime(zone)
                 .map_err(|_| Error::Notion("calendar entry has an ambiguous local date".into()))?
                 .timestamp()
         }
@@ -417,7 +397,7 @@ fn local_date(value: &str, zone: Option<&str>) -> Result<(String, Option<String>
             .parse()
             .map_err(|_| Error::Notion("calendar entry has an invalid date".into()))?,
     };
-    let local = timestamp.to_zoned(jiff::tz::TimeZone::system());
+    let local = timestamp.to_zoned_datetime(jiff::tz::TimeZone::system());
     Ok((
         local.date().to_string(),
         Some(format!("{:02}:{:02}", local.hour(), local.minute())),

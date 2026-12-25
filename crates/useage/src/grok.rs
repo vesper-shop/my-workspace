@@ -35,14 +35,20 @@ pub async fn read() -> Result<GrokUsage, String> {
 }
 
 async fn read_fresh() -> Result<GrokUsage, String> {
-    let binary = resolve_grok_binary()?;
-    let mut child = tokio::process::Command::new(&binary)
+    let configured = std::env::var_os("GROK_BINARY").map(PathBuf::from);
+    let binary = match process::locate("grok", configured).await? {
+        Some(path) => Some(path),
+        None => dirs::home_dir()
+            .map(|home| home.join(".grok/bin").join(if cfg!(windows) { "grok.exe" } else { "grok" }))
+            .filter(|path| path.is_file()),
+    }
+    .ok_or("Grok runtime was not found. Install it, run `grok login --device-auth`, and optionally set GROK_BINARY.")?;
+    let mut child = process::command(&binary)
         .args(["agent", "stdio"])
         .env("GROK_DISABLE_AUTOUPDATER", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .kill_on_drop(true)
         .spawn()
         .map_err(|error| {
             format!(
@@ -242,28 +248,6 @@ fn measured_duration_mins(start: Option<&str>, end: Option<&str>) -> Option<u64>
     let end = OffsetDateTime::parse(end?, &Rfc3339).ok()?;
     let minutes = (end - start).whole_minutes();
     (minutes > 0).then(|| minutes.try_into().ok()).flatten()
-}
-
-fn resolve_grok_binary() -> Result<PathBuf, String> {
-    if let Some(path) = std::env::var_os("GROK_BINARY").map(PathBuf::from)
-        && path.is_file()
-    {
-        return Ok(path);
-    }
-    if let Some(path) = std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths)
-            .map(|directory| directory.join(if cfg!(windows) { "grok.exe" } else { "grok" }))
-            .find(|candidate| candidate.is_file())
-    }) {
-        return Ok(path);
-    }
-    if let Some(path) = std::env::var_os("HOME")
-        .map(|home| PathBuf::from(home).join(".grok/bin/grok"))
-        .filter(|path| path.is_file())
-    {
-        return Ok(path);
-    }
-    Err("Grok runtime was not found. Install it, run `grok login --device-auth`, and optionally set GROK_BINARY.".to_owned())
 }
 
 #[cfg(test)]

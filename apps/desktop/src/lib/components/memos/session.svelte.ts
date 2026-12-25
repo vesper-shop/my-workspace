@@ -354,7 +354,7 @@ export function createMemosSession(context: {
 		void tags.refresh();
 		void readPublications();
 		function poll() {
-			if (!context.active) return;
+			if (!context.active || document.hidden) return;
 			if (Date.now() - tags.settledAt >= TAGS_MAX_AGE) void tags.refresh();
 			if (!loading && context.mainElement !== null && context.mainElement.scrollTop < 200)
 				void load(null, true);

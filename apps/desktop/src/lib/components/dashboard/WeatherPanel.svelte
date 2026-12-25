@@ -56,7 +56,7 @@
 
 	onMount(() => {
 		const timer = window.setInterval(() => {
-			now = new Date();
+			if (!document.hidden) now = new Date();
 		}, 1_000);
 		return () => window.clearInterval(timer);
 	});

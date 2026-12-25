@@ -3,7 +3,6 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
-use tokio::process::Command;
 
 const QUERY_TIMEOUT: Duration = Duration::from_secs(15);
 const CACHE_TTL: Duration = Duration::from_secs(5 * 60);
@@ -46,14 +45,12 @@ pub async fn read() -> Result<CopilotUsage, String> {
 }
 
 async fn read_fresh() -> Result<CopilotUsage, String> {
-    let binary = resolve_gh_binary()?;
-    let mut command = Command::new(binary);
-    command
-        .args(["api", USER_ENDPOINT])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
+    let configured = std::env::var_os("GITHUB_CLI_BINARY").map(PathBuf::from);
+    let binary = process::locate("gh", configured)
+        .await?
+        .ok_or("GitHub CLI was not found. Install `gh` and run `gh auth login` first.")?;
+    let mut command = process::command(binary);
+    command.args(["api", USER_ENDPOINT]).stdin(Stdio::null());
     let output = tokio::time::timeout(QUERY_TIMEOUT, command.output())
         .await
         .map_err(|_| "GitHub CLI timed out while loading Copilot usage".to_owned())?
@@ -79,23 +76,6 @@ fn parse_usage(bytes: &[u8]) -> Result<CopilotUsage, String> {
         return Err("GitHub Copilot usage did not contain a supported quota".to_owned());
     }
     Ok(usage)
-}
-
-fn resolve_gh_binary() -> Result<PathBuf, String> {
-    if let Some(path) = std::env::var_os("GITHUB_CLI_BINARY")
-        .map(PathBuf::from)
-        .filter(|path| path.is_file())
-    {
-        return Ok(path);
-    }
-    if let Some(path) = std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths)
-            .map(|directory| directory.join(if cfg!(windows) { "gh.exe" } else { "gh" }))
-            .find(|candidate| candidate.is_file())
-    }) {
-        return Ok(path);
-    }
-    Err("GitHub CLI was not found. Install `gh` and run `gh auth login` first.".to_owned())
 }
 
 #[cfg(test)]
