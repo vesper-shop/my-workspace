@@ -3,6 +3,7 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
 	fmt: {
 		overrides: [{ files: ["**/*.{js,ts}"], options: { useTabs: true } }],
+		ignorePatterns: ["**/*.svelte"],
 	},
 	test: {
 		projects: ["apps/desktop/vite.config.ts"],
