@@ -593,6 +593,19 @@
 		flex-shrink: 0;
 	}
 
+	/* Thin marks look smaller than dense ones in the same box. */
+	nav button :global(.lucide-music-2) {
+		scale: 1.18;
+	}
+
+	nav button :global(.lucide-waypoints) {
+		scale: 1.1;
+	}
+
+	nav button :global(.lucide-newspaper) {
+		scale: 0.88;
+	}
+
 	nav button:hover,
 	nav button.active {
 		border-color: transparent;
