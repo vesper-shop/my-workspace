@@ -27,6 +27,9 @@ const photo: PhotoItem = {
 	date: null,
 	description: null,
 	geo: null,
+	place: null,
+	camera: null,
+	settings: [],
 };
 const page: CommandResponse<ChannelView> = {
 	status: "ready",

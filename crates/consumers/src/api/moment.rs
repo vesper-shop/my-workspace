@@ -17,6 +17,49 @@ pub struct Geo {
     pub lng: f64,
 }
 
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Exif {
+    camera: Option<String>,
+    lens: Option<String>,
+    focal_length: Option<f64>,
+    focal_length35: Option<u32>,
+    f_number: Option<f64>,
+    exposure: Option<f64>,
+    exposure_bias: Option<f64>,
+    iso: Option<u32>,
+    film: Option<String>,
+}
+
+impl Exif {
+    fn settings(&self) -> Vec<String> {
+        let short = |value: f64| format!("{value:.1}").trim_end_matches(".0").to_owned();
+        let focal = match self.focal_length35 {
+            Some(focal) => Some(format!("{focal}mm")),
+            None => self.focal_length.map(|focal| format!("{focal:.0}mm")),
+        };
+        [
+            focal,
+            self.f_number.map(|number| format!("f/{}", short(number))),
+            self.exposure.map(|seconds| {
+                if seconds >= 1.0 {
+                    format!("{}s", short(seconds))
+                } else {
+                    format!("1/{:.0}s", 1.0 / seconds)
+                }
+            }),
+            self.exposure_bias.filter(|bias| *bias != 0.0).map(|bias| {
+                let sign = if bias > 0.0 { '+' } else { '−' };
+                format!("{sign}{} EV", short(bias.abs()))
+            }),
+            self.iso.map(|iso| format!("ISO {iso}")),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+}
+
 /// Local photo metadata; inspecting a source performs no upload or credential reads.
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -27,8 +70,8 @@ pub struct PhotoMetadata {
 
 pub async fn read_metadata(source: Vec<u8>) -> Result<PhotoMetadata, ApiError> {
     let task = tokio::task::spawn_blocking(move || {
-        let heif = media::is_heif_source(&source)?;
-        let metadata = exif::read(&source, heif);
+        let heif = media::heif_type(&source)?;
+        let metadata = exif::read(&source, heif.is_some());
         Ok::<_, MediaError>(PhotoMetadata {
             captured_at: metadata.captured_at,
             geo: metadata.geo,
@@ -54,6 +97,9 @@ pub struct Photo {
     pub date: Option<String>,
     pub description: Option<String>,
     pub geo: Option<Geo>,
+    pub place: Option<String>,
+    pub camera: Option<String>,
+    pub settings: Vec<String>,
 }
 
 #[derive(Serialize)]
@@ -118,15 +164,25 @@ pub struct Update {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RemotePhoto {
-    id: String,
-    width: u32,
-    height: u32,
-    taken_at: Option<i64>,
-    geo: Option<Geo>,
+    #[serde(flatten)]
+    stored: StoredPhoto,
     entry_id: String,
     caption: String,
     tags: Vec<String>,
     occurred_at: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredPhoto {
+    id: String,
+    version: String,
+    width: u32,
+    height: u32,
+    taken_at: Option<i64>,
+    geo: Option<Geo>,
+    place: Option<String>,
+    exif: Exif,
     thumb_hash: String,
 }
 
@@ -153,12 +209,7 @@ struct Created {
 
 #[derive(Deserialize)]
 struct EntryPhotos {
-    photos: Vec<EntryPhoto>,
-}
-
-#[derive(Deserialize)]
-struct EntryPhoto {
-    id: String,
+    photos: Vec<StoredPhoto>,
 }
 
 fn iso(milliseconds: i64) -> Option<String> {
@@ -198,19 +249,24 @@ fn hex_thumb_hash(value: &str) -> Option<String> {
 impl RemotePhoto {
     fn into_photo(self) -> Photo {
         let (title, description) = split_caption(&self.caption);
+        let photo = self.stored;
+        let key = format!("{KEY_PREFIX}{}/{}", photo.id, photo.version);
         Photo {
-            image_key: format!("{KEY_PREFIX}{}.jpg", self.id),
-            thumbnail_key: format!("{KEY_PREFIX}{}.thumb.jpg", self.id),
-            thumb_hash: hex_thumb_hash(&self.thumb_hash),
-            date: iso(self.taken_at.unwrap_or(self.occurred_at)),
-            id: self.id,
+            image_key: format!("{key}.jpg"),
+            thumbnail_key: format!("{key}.thumb.jpg"),
+            thumb_hash: hex_thumb_hash(&photo.thumb_hash),
+            date: iso(photo.taken_at.unwrap_or(self.occurred_at)),
+            id: photo.id,
             entry_id: self.entry_id,
             title,
             description,
-            width: self.width,
-            height: self.height,
+            width: photo.width,
+            height: photo.height,
             tags: self.tags,
-            geo: self.geo,
+            geo: photo.geo,
+            place: photo.place,
+            settings: photo.exif.settings(),
+            camera: photo.exif.camera,
         }
     }
 }
@@ -268,32 +324,36 @@ pub async fn tags() -> Result<Vec<String>, ApiError> {
 
 pub async fn upload(input: Upload, source: Vec<u8>) -> Result<Photo, ApiError> {
     input.validate()?;
-    let prepare_task = tokio::task::spawn_blocking(move || media::prepare(&source))
-        .await
-        .map_err(|_| ApiError::Protocol("photo processor stopped unexpectedly".to_owned()))?;
-    let prepared = prepare_task.map_err(ApiError::Media)?;
+    let taken_at = match input.date.as_deref() {
+        Some(date) => Some(milliseconds(date).ok_or_else(|| {
+            ApiError::Protocol("the photo date is not a time with an offset".to_owned())
+        })?),
+        None => None,
+    };
+    let prepare_task = tokio::task::spawn_blocking(move || {
+        media::prepare(&source).map(|prepared| (prepared, source))
+    })
+    .await
+    .map_err(|_| ApiError::Protocol("photo processor stopped unexpectedly".to_owned()))?;
+    let (prepared, original) = prepare_task.map_err(ApiError::Media)?;
     let tags = input
         .tags
         .iter()
         .map(|tag| tag.trim().to_lowercase())
         .collect::<Vec<_>>();
-    let digest = hex::encode(Sha256::digest(&prepared.original));
+    let digest = hex::encode(Sha256::digest(&original));
     let client = Client::load(identity::Resource::Vesper).await?;
     send(
         client
             .http
             .put(format!("{VESPER_API}/photos"))
             .bearer_auth(&client.token)
-            .header(reqwest::header::CONTENT_TYPE, "image/png")
+            .header(reqwest::header::CONTENT_TYPE, prepared.mime)
             .header("x-content-sha256", &digest)
-            .body(prepared.original),
+            .body(original),
         "upload photo original",
     )
     .await?;
-    let taken_at = input.date.as_deref().and_then(milliseconds);
-    let thumb_hash = hex::decode(&prepared.thumb_hash)
-        .map(|bytes| URL_SAFE_NO_PAD.encode(bytes))
-        .map_err(|_| ApiError::Protocol("the photo thumb hash is invalid".to_owned()))?;
     let body = caption(&input.title, input.description.as_deref());
     let mut entry = serde_json::json!({
         "body": body,
@@ -303,28 +363,42 @@ pub async fn upload(input: Upload, source: Vec<u8>) -> Result<Photo, ApiError> {
     if let Some(taken_at) = taken_at {
         entry["occurredAt"] = serde_json::json!(taken_at);
     }
+    // The reviewed form wins; what only the file knows stays while the form agrees with it.
+    let found = prepared.metadata;
+    let same_time = input.date.is_some() && input.date == found.captured_at;
+    let same_place = match (&input.geo, &found.geo) {
+        (Some(given), Some(found)) => {
+            (given.lat - found.lat).abs() < 1e-5 && (given.lng - found.lng).abs() < 1e-5
+        }
+        _ => false,
+    };
     let meta = serde_json::json!({
         "width": prepared.width,
         "height": prepared.height,
-        "thumbHash": thumb_hash,
+        "thumbHash": prepared.thumb_hash,
         "takenAt": taken_at,
+        "offset": found.offset.filter(|_| same_time),
         "geo": input.geo,
+        "altitude": found.altitude.filter(|_| same_place),
         "place": null,
-        "exif": {
-            "camera": null, "lens": null, "focalLength": null, "fNumber": null,
-            "exposure": null, "iso": null, "film": null
-        }
+        "exif": found.exif,
     });
     let form = reqwest::multipart::Form::new()
         .text("entry", entry.to_string())
         .text("digest", digest)
+        .part(
+            "large",
+            reqwest::multipart::Part::bytes(prepared.large)
+                .file_name("large.jpg")
+                .mime_str("image/jpeg")?,
+        )
         .part(
             "thumb",
             reqwest::multipart::Part::bytes(prepared.thumbnail)
                 .file_name("thumb.jpg")
                 .mime_str("image/jpeg")?,
         )
-        .text("mime", "image/png")
+        .text("mime", prepared.mime)
         .text("meta", meta.to_string());
     let created: Created = send(
         client
@@ -348,38 +422,37 @@ pub async fn upload(input: Upload, source: Vec<u8>) -> Result<Photo, ApiError> {
     .json()
     .await?;
     let created_at = time::OffsetDateTime::now_utc().unix_timestamp() * 1000;
-    let photo = entry
+    let stored = entry
         .photos
         .into_iter()
         .next()
         .ok_or_else(|| ApiError::Protocol("the new entry has no photo".to_owned()))?;
     Ok(RemotePhoto {
-        id: photo.id,
-        width: prepared.width,
-        height: prepared.height,
-        taken_at,
-        geo: input.geo,
+        stored,
         entry_id: created.id,
         caption: body,
         tags,
         occurred_at: taken_at.unwrap_or(created_at),
-        thumb_hash,
     }
     .into_photo())
 }
 
+fn parse_key(key: &str) -> Option<(&str, &'static str)> {
+    let (id, file) = key.strip_prefix(KEY_PREFIX)?.split_once('/')?;
+    file.strip_suffix(".jpg")?;
+    Some((
+        id,
+        if file.ends_with(".thumb.jpg") {
+            "thumb"
+        } else {
+            "large"
+        },
+    ))
+}
+
 pub async fn image(key: &str) -> Result<Vec<u8>, ApiError> {
-    let name = key
-        .strip_prefix(KEY_PREFIX)
-        .ok_or_else(|| ApiError::Protocol("not a Vesper photo key".to_owned()))?;
-    let (id, size) = match name.strip_suffix(".thumb.jpg") {
-        Some(id) => (id, "thumb"),
-        None => (
-            name.strip_suffix(".jpg")
-                .ok_or_else(|| ApiError::Protocol("not a Vesper photo key".to_owned()))?,
-            "original",
-        ),
-    };
+    let (id, size) =
+        parse_key(key).ok_or_else(|| ApiError::Protocol("not a Vesper photo key".to_owned()))?;
     let client = Client::load(identity::Resource::Vesper).await?;
     let mut url = resource_url("photos", id)?;
     url.query_pairs_mut().append_pair("size", size);
@@ -444,6 +517,53 @@ mod tests {
     #[test]
     fn converts_thumb_hashes() {
         assert_eq!(super::hex_thumb_hash("AQID").as_deref(), Some("010203"));
+    }
+
+    #[test]
+    fn photo_keys() {
+        for (key, parsed) in [
+            ("img/vesper/a1/4f1d.jpg", Some(("a1", "large"))),
+            ("img/vesper/a1/4f1d.thumb.jpg", Some(("a1", "thumb"))),
+            ("img/vesper/a1.jpg", None),
+            ("img/other/a1/4f1d.jpg", None),
+        ] {
+            assert_eq!(super::parse_key(key), parsed);
+        }
+    }
+
+    #[test]
+    fn remote_photo_view() {
+        let remote: super::RemotePhoto = serde_json::from_value(serde_json::json!({
+            "id": "a1",
+            "version": "4f1d",
+            "width": 4284,
+            "height": 5712,
+            "takenAt": null,
+            "offset": null,
+            "geo": null,
+            "altitude": null,
+            "place": "Whitby",
+            "exif": {
+                "camera": "Apple iPhone 17", "lens": null, "focalLength": 5.96,
+                "focalLength35": null, "fNumber": 2.0, "exposure": 1.5,
+                "exposureBias": -0.33, "iso": 64, "film": null
+            },
+            "thumbHash": "AQID",
+            "entryId": "e1",
+            "caption": "Harbour\n\nLow tide",
+            "tags": ["sea"],
+            "occurredAt": 1_780_570_327_000_i64
+        }))
+        .expect("a wall photo should match the API contract");
+
+        let photo = remote.into_photo();
+
+        assert_eq!(photo.image_key, "img/vesper/a1/4f1d.jpg");
+        assert_eq!(photo.thumbnail_key, "img/vesper/a1/4f1d.thumb.jpg");
+        assert_eq!(photo.date.as_deref(), Some("2026-06-04T10:52:07Z"));
+        assert_eq!(photo.place.as_deref(), Some("Whitby"));
+        assert_eq!(photo.camera.as_deref(), Some("Apple iPhone 17"));
+        assert_eq!(photo.settings, ["6mm", "f/2", "1.5s", "−0.3 EV", "ISO 64"]);
     }
 
     #[test]

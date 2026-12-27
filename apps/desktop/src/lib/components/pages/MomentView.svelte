@@ -305,7 +305,10 @@
 			{#if mutationError}<p class="mutation-error" role="alert">{mutationError}</p>{/if}
 			{#if shareError}<p class="share-error" role="alert">{shareError}</p>{/if}
 			{#if selectedPhoto.date}<dl><dt>Date</dt><dd>{dateFormatter.format(new Date(selectedPhoto.date))}</dd></dl>{/if}
+			{#if selectedPhoto.place}<dl><dt>Place</dt><dd>{selectedPhoto.place}</dd></dl>{/if}
 			{#if selectedPhoto.geo}<dl><dt>Location</dt><dd>{selectedPhoto.geo.lat.toFixed(5)}, {selectedPhoto.geo.lng.toFixed(5)}</dd></dl>{/if}
+			{#if selectedPhoto.camera}<dl><dt>Camera</dt><dd>{selectedPhoto.camera}</dd></dl>{/if}
+			{#if selectedPhoto.settings.length > 0}<dl><dt>Settings</dt><dd>{selectedPhoto.settings.join(" · ")}</dd></dl>{/if}
 			<dl><dt>Dimensions</dt><dd>{selectedPhoto.width} × {selectedPhoto.height}</dd></dl>
 			{#if selectedPhoto.tags.length > 0}<div class="viewer-tags">{#each selectedPhoto.tags as tag (tag)}<span>#{tag}</span>{/each}</div>{/if}
 			<div class="delete-actions">

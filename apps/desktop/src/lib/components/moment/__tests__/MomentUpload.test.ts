@@ -81,6 +81,24 @@ it("prefills HEIC GPS and capture time before publication and retains the camera
 		),
 	);
 });
+it("reads a capture time without an offset in this device's time zone", async () => {
+	invoke.mockResolvedValue({
+		status: "ready",
+		data: { capturedAt: "2026-06-04T11:52:07", geo: null },
+	});
+	const { target, onupload } = setup();
+	await select(target);
+	await vi.waitFor(() =>
+		expect(target.querySelector('[role="status"]')?.textContent).toContain("loaded"),
+	);
+	publish(target);
+	await vi.waitFor(() =>
+		expect(onupload).toHaveBeenCalledWith(
+			expect.objectContaining({ date: new Date("2026-06-04T11:52:07").toISOString() }),
+			expect.any(File),
+		),
+	);
+});
 it("preserves manual input during the read and accepts numeric input events", async () => {
 	let resolve = (_value: CommandResponse<PhotoMetadata>) => {};
 	invoke.mockReturnValue(

@@ -1,9 +1,13 @@
-use super::Geo;
+use super::{Exif, Geo};
+use time::macros::format_description;
 
 #[derive(Default)]
 pub(super) struct Metadata {
     pub captured_at: Option<String>,
+    pub offset: Option<i16>,
     pub geo: Option<Geo>,
+    pub altitude: Option<f64>,
+    pub exif: Exif,
     pub orientation: Option<image::metadata::Orientation>,
 }
 
@@ -27,22 +31,96 @@ pub(super) fn read(source: &[u8], heif: bool) -> Metadata {
     let longitude = coordinate(&parsed, exif::Tag::GPSLongitude, exif::Tag::GPSLongitudeRef);
     let geo = match (latitude, longitude) {
         (Some(lat), Some(lng))
-            if (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lng) =>
+            if (-90.0..=90.0).contains(&lat)
+                && (-180.0..=180.0).contains(&lng)
+                && (lat != 0.0 || lng != 0.0) =>
         {
             Some(Geo { lat, lng })
         }
         _ => None,
     };
-    let orientation = parsed
-        .get_field(exif::Tag::Orientation, exif::In::PRIMARY)
-        .and_then(|field| field.value.get_uint(0))
-        .and_then(|value| u8::try_from(value).ok())
-        .and_then(image::metadata::Orientation::from_exif);
+    let altitude = match &geo {
+        Some(_) => decimal(&parsed, exif::Tag::GPSAltitude).map(|height| {
+            if integer(&parsed, exif::Tag::GPSAltitudeRef) == Some(1) {
+                -height
+            } else {
+                height
+            }
+        }),
+        None => None,
+    };
+    let offset = text(&parsed, exif::Tag::OffsetTimeOriginal).and_then(|value| {
+        time::UtcOffset::parse(
+            &value,
+            format_description!("[offset_hour sign:mandatory]:[offset_minute]"),
+        )
+        .ok()
+    });
 
     Metadata {
         captured_at: captured_at(&parsed),
+        offset: offset.map(time::UtcOffset::whole_minutes),
         geo,
-        orientation,
+        altitude,
+        exif: camera(&parsed),
+        orientation: integer(&parsed, exif::Tag::Orientation)
+            .and_then(|value| u8::try_from(value).ok())
+            .and_then(image::metadata::Orientation::from_exif),
+    }
+}
+
+fn text(parsed: &exif::Exif, tag: exif::Tag) -> Option<String> {
+    let exif::Value::Ascii(values) = &parsed.get_field(tag, exif::In::PRIMARY)?.value else {
+        return None;
+    };
+    let value = std::str::from_utf8(values.first()?)
+        .ok()?
+        .trim_matches(|character: char| character == '\0' || character.is_whitespace());
+    (!value.is_empty()).then(|| value.to_owned())
+}
+
+fn integer(parsed: &exif::Exif, tag: exif::Tag) -> Option<u32> {
+    parsed.get_field(tag, exif::In::PRIMARY)?.value.get_uint(0)
+}
+
+fn decimal(parsed: &exif::Exif, tag: exif::Tag) -> Option<f64> {
+    let value = match &parsed.get_field(tag, exif::In::PRIMARY)?.value {
+        exif::Value::Rational(values) => values.first()?.to_f64(),
+        exif::Value::SRational(values) => values.first()?.to_f64(),
+        _ => return None,
+    };
+    value.is_finite().then_some(value)
+}
+
+/// Cameras write 0 for a setting they do not know, except for the exposure bias.
+fn camera(parsed: &exif::Exif) -> Exif {
+    let positive = |tag| decimal(parsed, tag).filter(|value| *value > 0.0);
+    let camera = match (
+        text(parsed, exif::Tag::Make),
+        text(parsed, exif::Tag::Model),
+    ) {
+        (Some(make), Some(model)) => {
+            let brand = make.split(' ').next().map(str::to_lowercase);
+            if brand.is_some_and(|brand| model.to_lowercase().starts_with(&brand)) {
+                Some(model)
+            } else {
+                Some(format!("{make} {model}"))
+            }
+        }
+        (None, model) => model,
+        (Some(_), None) => None,
+    };
+    Exif {
+        camera,
+        lens: text(parsed, exif::Tag::LensModel),
+        focal_length: positive(exif::Tag::FocalLength),
+        focal_length35: integer(parsed, exif::Tag::FocalLengthIn35mmFilm)
+            .filter(|value| *value > 0),
+        f_number: positive(exif::Tag::FNumber),
+        exposure: positive(exif::Tag::ExposureTime),
+        exposure_bias: decimal(parsed, exif::Tag::ExposureBiasValue),
+        iso: integer(parsed, exif::Tag::PhotographicSensitivity).filter(|value| *value > 0),
+        film: None,
     }
 }
 
@@ -55,11 +133,7 @@ fn coordinate(parsed: &exif::Exif, tag: exif::Tag, reference: exif::Tag) -> Opti
         return None;
     };
     let value = degrees.to_f64() + minutes.to_f64() / 60.0 + seconds.to_f64() / 3600.0;
-    let reference = parsed
-        .get_field(reference, exif::In::PRIMARY)?
-        .display_value()
-        .to_string();
-    if reference.trim_matches('"').starts_with(['S', 'W']) {
+    if text(parsed, reference)?.starts_with(['S', 'W']) {
         Some(-value)
     } else {
         Some(value)
@@ -67,51 +141,13 @@ fn coordinate(parsed: &exif::Exif, tag: exif::Tag, reference: exif::Tag) -> Opti
 }
 
 fn captured_at(parsed: &exif::Exif) -> Option<String> {
-    let field = parsed.get_field(exif::Tag::DateTimeOriginal, exif::In::PRIMARY)?;
-    let exif::Value::Ascii(values) = &field.value else {
-        return None;
-    };
-    let [raw, ..] = values.as_slice() else {
-        return None;
-    };
-    let raw = std::str::from_utf8(raw).ok()?.trim_end_matches('\0');
-    let (date, clock) = raw.split_once(' ')?;
-    let mut date = date.split(':');
-    let year = date.next()?;
-    let month = date.next()?;
-    let day = date.next()?;
-    if date.next().is_some() {
-        return None;
-    }
-    let offset = match parsed.get_field(exif::Tag::OffsetTimeOriginal, exif::In::PRIMARY) {
-        Some(field) => match &field.value {
-            exif::Value::Ascii(values) => match values.as_slice() {
-                [value, ..] => std::str::from_utf8(value).ok(),
-                [] => None,
-            },
-            _ => None,
-        },
-        None => None,
-    };
-    let subsecond = match parsed.get_field(exif::Tag::SubSecTimeOriginal, exif::In::PRIMARY) {
-        Some(field) => match &field.value {
-            exif::Value::Ascii(values) => match values.as_slice() {
-                [value, ..] => std::str::from_utf8(value).ok(),
-                [] => None,
-            },
-            _ => None,
-        },
-        None => None,
-    };
-    let mut captured_at = format!("{year}-{month}-{day}T{clock}");
-    if let Some(subsecond) = subsecond.filter(|value| !value.is_empty()) {
-        captured_at.push('.');
-        captured_at.push_str(subsecond);
-    }
-    if let Some(offset) = offset.filter(|value| !value.is_empty()) {
-        captured_at.push_str(offset);
-    }
-    Some(captured_at)
+    let taken = text(parsed, exif::Tag::DateTimeOriginal)?;
+    let (date, clock) = taken.split_once(' ')?;
+    let date = date.replace(':', "-");
+    Some(match text(parsed, exif::Tag::OffsetTimeOriginal) {
+        Some(offset) => format!("{date}T{clock}{offset}"),
+        None => format!("{date}T{clock}"),
+    })
 }
 
 #[cfg(test)]
@@ -135,7 +171,30 @@ mod tests {
 
     fn build_capture_exif(latitude: (u32, u32), longitude: (u32, u32)) -> Vec<u8> {
         use ::exif::{Field, In, Rational, Tag, Value};
+        let short = |tag, value| Field {
+            tag,
+            ifd_num: In::PRIMARY,
+            value: Value::Short(vec![value]),
+        };
+        let ascii = |tag, value: &str| Field {
+            tag,
+            ifd_num: In::PRIMARY,
+            value: Value::Ascii(vec![value.as_bytes().to_vec()]),
+        };
+        let rational = |tag, value: (u32, u32)| Field {
+            tag,
+            ifd_num: In::PRIMARY,
+            value: Value::Rational(vec![Rational::from(value)]),
+        };
         let fields = [
+            ascii(Tag::Make, "Apple"),
+            ascii(Tag::Model, "iPhone 17"),
+            rational(Tag::FocalLength, (596, 100)),
+            short(Tag::FocalLengthIn35mmFilm, 26),
+            rational(Tag::FNumber, (16, 10)),
+            rational(Tag::ExposureTime, (1, 200)),
+            short(Tag::PhotographicSensitivity, 0),
+            rational(Tag::GPSAltitude, (25, 2)),
             Field {
                 tag: Tag::DateTimeOriginal,
                 ifd_num: In::PRIMARY,
@@ -228,6 +287,17 @@ mod tests {
         let geo = metadata.geo.expect("GPS metadata");
         assert!((geo.lat + 31.2).abs() < 0.000001);
         assert!((geo.lng + 121.5).abs() < 0.000001);
+    }
+
+    #[test]
+    fn camera_details() {
+        let found = read(&build_capture_exif((31, 1), (121, 1)), false);
+        assert_eq!(found.offset, Some(480));
+        assert_eq!(found.altitude, Some(12.5));
+        assert_eq!(found.exif.camera.as_deref(), Some("Apple iPhone 17"));
+        assert_eq!(found.exif.lens, None);
+        assert_eq!(found.exif.iso, None);
+        assert_eq!(found.exif.settings(), ["26mm", "f/1.6", "1/200s"]);
     }
 
     #[tokio::test]

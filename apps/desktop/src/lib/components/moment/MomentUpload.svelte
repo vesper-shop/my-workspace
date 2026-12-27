@@ -156,7 +156,7 @@
 		}
 		let publicationDate: string | null = null;
 		if (date !== "") {
-			if (!dateEdited && date === autofilledDate && capturedAt !== null) {
+			if (!dateEdited && date === autofilledDate && capturedAt !== null && capturedAt !== autofilledDate) {
 				publicationDate = capturedAt;
 			} else {
 				publicationDate = new Date(date).toISOString();

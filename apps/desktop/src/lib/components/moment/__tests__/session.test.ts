@@ -31,6 +31,9 @@ const original: PhotoItem = {
 	date: null,
 	description: null,
 	geo: null,
+	place: null,
+	camera: null,
+	settings: [],
 };
 function page(photos: PhotoItem[]): CommandResponse<ChannelView> {
 	return { status: "ready", data: { channel: "moment", photos, total: photos.length } };

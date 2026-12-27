@@ -11,7 +11,7 @@ function findElement<T extends Element>(target: ParentNode, selector: string): T
 	return element;
 }
 
-it("restores the share icon after copying a photo link", async () => {
+it("shows the recorded details and restores the share icon after copying a photo link", async () => {
 	const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 	const writeText = vi.fn().mockResolvedValue(undefined);
 	Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
@@ -28,6 +28,9 @@ it("restores the share icon after copying a photo link", async () => {
 		date: "2026-10-01",
 		description: null,
 		geo: null,
+		place: null,
+		camera: "Apple iPhone 17",
+		settings: ["26mm", "f/1.6"],
 	};
 	const target = document.createElement("div");
 	document.body.append(target);
@@ -45,6 +48,10 @@ it("restores the share icon after copying a photo link", async () => {
 	await tick();
 	findElement<HTMLButtonElement>(target, '[aria-label="Open Harbour"]').click();
 	await tick();
+	const details = findElement(document.body, ".viewer aside");
+	expect(details.textContent).toContain("Apple iPhone 17");
+	expect(details.textContent).toContain("26mm · f/1.6");
+	expect(details.textContent).not.toContain("Place");
 	vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 	const share = findElement<HTMLButtonElement>(document.body, '[aria-label="Share photo"]');
 	share.click();

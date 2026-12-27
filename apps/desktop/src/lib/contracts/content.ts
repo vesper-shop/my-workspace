@@ -55,6 +55,9 @@ export interface PhotoItem {
 	date: string | null;
 	description: string | null;
 	geo: { lat: number; lng: number } | null;
+	place: string | null;
+	camera: string | null;
+	settings: string[];
 }
 
 export interface PhotoMetadata {

@@ -74,7 +74,7 @@ and preserve edits made during saves. Credential changes reset only the affected
 and Knowledge revalidate on each visit, window focus and a minute tick while the window is visible and
 the feed is near the top. Memos keeps already loaded pages and applied filters across mounts, and its
 background polls revalidate tags only after ten minutes because writes refresh them directly. Moment
-image keys are never reused, so deleting a photo leaves the asset cache intact.
+image keys carry the photo's version, so replacing or deleting a photo leaves the asset cache intact.
 
 Dashboard and Dynamic Island share `WidgetContent` and feature panels. The Rust runtime owns source
 polling and per-source request locks; the WebView holds typed projections. The main WebView reports
@@ -164,11 +164,11 @@ repository, view and image caches; its submodules adapt commands. Cache revision
 read from
 restoring invalidated content. Writes retain each consumer's server-side coordination.
 
-| Consumer  | Boundary                                                                                                                                                                                                                                                                                                                                                    |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Memos     | Memos are Vesper entries without photos, read from `/api/entries/documents` (search goes through `/api/entries?q=`) with full Markdown; Rust compiles it. Writes and X imports call Vesper's entries API; pin, favorite and archive are entry PATCHes.                                                                                                      |
-| Moment    | Photos come from Vesper's `/api/photos`; a caption's first paragraph is the title. Rust prepares the thumbnail and thumb hash, uploads the original with `PUT /api/photos` and creates a public entry carrying it. Edits and deletes change that entry; Vesper keeps the taken time and place. Images load through `vesper-asset` keys under `img/vesper/`. |
-| Knowledge | API summaries form the metadata-only index. Opening a document performs an authorized detail read and Rust compilation. Writes require both the content hash and exact updated timestamp for conflict detection.                                                                                                                                            |
+| Consumer  | Boundary                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Memos     | Memos are Vesper entries without photos, read from `/api/entries/documents` (search goes through `/api/entries?q=`) with full Markdown; Rust compiles it. Writes and X imports call Vesper's entries API; pin, favorite and archive are entry PATCHes.                                                                                                                                                      |
+| Moment    | Photos come from Vesper's `/api/photos`; a caption's first paragraph is the title. Rust uploads the untouched original with `PUT /api/photos` and creates a public entry carrying it with a 2560 px and a 960 px JPEG copy, the thumb hash and the camera details. Edits and deletes change that entry; Vesper keeps the taken time and place. Images load through `vesper-asset` keys under `img/vesper/`. |
+| Knowledge | API summaries form the metadata-only index. Opening a document performs an authorized detail read and Rust compilation. Writes require both the content hash and exact updated timestamp for conflict detection.                                                                                                                                                                                            |
 
 ### Consumer open API
 
@@ -212,7 +212,9 @@ and desktop destinations in Rust; individual enrichment failures preserve neighb
 leave source code visible when an article cannot be enriched.
 
 Moment reads EXIF for the upload form preview without decoding pixels; publication uses the reviewed
-form values, including cleared metadata. Failed partial uploads can be removed before metadata registration starts.
+form values, including cleared metadata. Camera settings come from the file, and its time zone and
+altitude are kept only while the form still shows the file's own time and place. The original keeps
+its metadata and only its owner can read it; the copies carry none. Failed partial uploads can be removed before metadata registration starts.
 After registration starts, objects remain available for reconciliation because the server may have
 committed them.
 
