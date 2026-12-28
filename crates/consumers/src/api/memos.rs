@@ -318,6 +318,7 @@ pub async fn tags() -> Result<Vec<TagCount>, ApiError> {
         client
             .http
             .get(format!("{VESPER_API}/tags"))
+            .query(&[("on", "notes")])
             .bearer_auth(&client.token),
         "list memo tags",
     )

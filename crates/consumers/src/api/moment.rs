@@ -314,6 +314,7 @@ pub async fn tags() -> Result<Vec<String>, ApiError> {
         client
             .http
             .get(format!("{VESPER_API}/tags"))
+            .query(&[("on", "photos")])
             .bearer_auth(&client.token),
         "list photo tags",
     )
