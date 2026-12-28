@@ -6,6 +6,8 @@ mod document;
 mod github;
 mod link;
 mod media;
+mod memos;
+mod moment;
 mod stock;
 mod storyboard;
 mod style;
@@ -16,11 +18,18 @@ mod twitter;
 
 use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use std::collections::{HashMap, HashSet};
+use time::{
+    OffsetDateTime, UtcOffset, format_description::well_known::Rfc3339, macros::format_description,
+};
+
+pub use memos::Memo;
 
 const GITHUB: &str = "embed:github";
 const ARTICLE: &str = "embed:article";
 const TWITTER: &str = "embed:twitter";
 const TELEGRAM: &str = "embed:telegram";
+const MEMOS: &str = "embed:memos";
+const MOMENT: &str = "embed:moment";
 const LINK: &str = "embed:link";
 const MEDIA: &str = "embed:media";
 const ANNOTATION: &str = "embed:annotation";
@@ -37,6 +46,8 @@ pub struct Data {
     pub links: HashMap<String, Result<link_preview::LinkMetadata, String>>,
     pub tweets: HashMap<String, Result<link_preview::twitter::Post, String>>,
     pub telegram_posts: HashMap<String, Result<link_preview::telegram::Post, String>>,
+    pub memos: HashMap<String, Result<Memo, String>>,
+    pub photos: HashMap<String, Result<link_preview::moment::Post, String>>,
     pub stocks: HashMap<String, Result<market_data::stocks::StockSeries, String>>,
     pub articles: HashMap<String, ArticleMetadata>,
 }
@@ -149,6 +160,8 @@ pub struct References {
     pub links: HashSet<String>,
     pub tweets: HashSet<String>,
     pub telegram_posts: HashSet<String>,
+    pub memos: HashSet<String>,
+    pub photos: HashSet<String>,
     pub stocks: HashSet<String>,
 }
 
@@ -173,6 +186,14 @@ pub fn references(source: &str) -> Result<References, EmbedError> {
             TELEGRAM => {
                 let (url, _) = telegram::parse(fields(&language, &source)?)?;
                 references.telegram_posts.insert(url);
+            }
+            MEMOS => {
+                let (url, _) = memos::parse(fields(&language, &source)?)?;
+                references.memos.insert(url);
+            }
+            MOMENT => {
+                let (url, _) = moment::parse(fields(&language, &source)?)?;
+                references.photos.insert(url);
             }
             STOCK => {
                 let parsed = fields(&language, &source)?;
@@ -218,6 +239,8 @@ pub fn render(language: &str, source: &str, data: &Data) -> Result<Option<String
         ARTICLE => article::render_source(source, data).map(Some),
         TWITTER => twitter::render(fields(language, source)?, data).map(Some),
         TELEGRAM => telegram::render(fields(language, source)?, data).map(Some),
+        MEMOS => memos::render(fields(language, source)?, data).map(Some),
+        MOMENT => moment::render(fields(language, source)?, data).map(Some),
         LINK => link::render(fields(language, source)?, data).map(Some),
         ANNOTATION | QUOTE | DIFF => document::render(language, source).map(Some),
         MEDIA => media::render(fields(language, source)?).map(Some),
@@ -278,6 +301,17 @@ pub(crate) fn is_web_url(url: &url::Url) -> bool {
         && url.host_str().is_some()
         && url.username().is_empty()
         && url.password().is_none()
+}
+
+fn post_time(date: OffsetDateTime) -> Result<String, String> {
+    let date = date.to_offset(UtcOffset::UTC);
+    let stamp = date.format(&Rfc3339).map_err(|error| error.to_string())?;
+    let label = date
+        .format(format_description!(
+            "[hour]:[minute] UTC · [month repr:short] [day], [year]"
+        ))
+        .map_err(|error| error.to_string())?;
+    Ok(format!("<time datetime=\"{stamp}\">{label}</time>"))
 }
 
 fn unavailable(kind: &str, align: &str, label: &str, href: Option<&str>, message: &str) -> String {

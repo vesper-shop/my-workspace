@@ -103,117 +103,135 @@ fn telegram_cards() {
     }
 }
 
-#[test]
-fn twitter_media() {
-    let mut data = Data::default();
-    let mut post: link_preview::twitter::Post = serde_json::from_str(include_str!(
+fn tweet(change: impl FnOnce(&mut serde_json::Value)) -> Result<String, EmbedError> {
+    let mut post = serde_json::from_str(include_str!(
         "../../../link-preview/tests/fixtures/tweet.json"
     ))
     .unwrap();
-    post.text = "😀 <script> https://example.com".to_owned();
-    post.display_text_range = [0, post.text.encode_utf16().count()];
-    post.entities.urls.push(link_preview::twitter::Link {
-        indices: [12, post.text.encode_utf16().count()],
-        expanded_url: "https://example.com".to_owned(),
-        display_url: "example.com".to_owned(),
-    });
-    post.media[0].video_info = Some(
-        serde_json::from_value(serde_json::json!({ "variants": [
-            {"content_type":"application/x-mpegURL", "url":"https://video.twimg.com/play.m3u8"},
-            {"content_type":"video/mp4", "url":"https://video.twimg.com/play.mp4", "bitrate":256000}
-        ]}))
-        .unwrap(),
-    );
+    change(&mut post);
+    let url = "https://x.com/example/status/12345";
+    let mut data = Data::default();
     data.tweets
-        .insert("https://x.com/example/status/12345".to_owned(), Ok(post));
-    let html = render(TWITTER, "url: https://x.com/example/status/12345", &data)
-        .unwrap()
-        .unwrap();
-    assert!(html.contains("😀 &lt;script&gt;"));
-    assert!(html.contains("href=\"https://example.com\""));
-    assert!(html.contains("<video controls"));
+        .insert(url.to_owned(), Ok(serde_json::from_value(post).unwrap()));
+    render(TWITTER, &format!("url: {url}"), &data).map(Option::unwrap)
+}
+
+#[test]
+fn twitter_media() {
+    let html = tweet(|post| {
+        post["media"]["all"] = serde_json::json!([{
+            "type": "video",
+            "thumbnail_url": "https://pbs.twimg.com/poster.jpg",
+            "width": 1280,
+            "height": 720,
+            "formats": [
+                {"url": "https://video.twimg.com/play.m3u8", "container": "m3u8"},
+                {"url": "https://video.twimg.com/small.mp4", "container": "mp4", "codec": "h264", "bitrate": 256000},
+                {"url": "https://video.twimg.com/large.mp4", "container": "mp4", "codec": "h264", "bitrate": 2176000}
+            ]
+        }]);
+    })
+    .unwrap();
     assert!(html.contains("content-embed-media tweet-video"));
-    assert!(!html.contains("play.m3u8"));
-    data.tweets
-        .get_mut("https://x.com/example/status/12345")
-        .unwrap()
-        .as_mut()
-        .unwrap()
-        .user
-        .profile_image_url_https = "javascript:alert(1)".to_owned();
-    let html = render(TWITTER, "url: https://x.com/example/status/12345", &data)
-        .unwrap()
-        .unwrap();
+    assert!(html.contains("<source src=\"https://video.twimg.com/large.mp4\""));
+    let html = tweet(|post| post["author"]["avatar_url"] = "javascript:alert(1)".into()).unwrap();
     assert!(html.contains("role=\"status\">Twitter preview contains an invalid media URL</p>"));
     assert!(!html.contains("javascript:"));
 }
 
 #[test]
-fn twitter_entities() {
-    let mut post: link_preview::twitter::Post = serde_json::from_str(include_str!(
-        "../../../link-preview/tests/fixtures/tweet.json"
-    ))
+fn twitter_text() {
+    let text = "😀 A &amp; B &lt;script&gt; https://t.co/example #开源 @alice";
+    let position = |part: &str| {
+        let start = text[..text.find(part).unwrap()].chars().count();
+        [start, start + part.chars().count()]
+    };
+    let html = tweet(|post| {
+        post["raw_text"] = serde_json::json!({
+            "text": text,
+            "display_text_range": [0, text.chars().count()],
+            "facets": [
+                {"type": "mention", "indices": position("@alice"), "original": "alice", "id": "1"},
+                {"type": "hashtag", "indices": position("#开源"), "original": "开源"},
+                {"type": "url", "indices": position("https://t.co/example"), "original": "https://t.co/example", "replacement": "https://example.com", "display": "example.com"},
+                {"type": "bold", "indices": [0, 1]}
+            ]
+        });
+    })
     .unwrap();
-    let prefix = "😀 A &amp; B &lt;script&gt; &#x27; &amp;lt; ";
-    post.text = format!("{prefix}https://t.co/example");
-    post.display_text_range = [0, post.text.encode_utf16().count()];
-    post.entities.urls.push(link_preview::twitter::Link {
-        indices: [
-            prefix.encode_utf16().count(),
-            post.text.encode_utf16().count(),
-        ],
-        expanded_url: "https://example.com".to_owned(),
-        display_url: "example.com".to_owned(),
-    });
-    let mut data = Data::default();
-    data.tweets
-        .insert("https://x.com/example/status/12345".to_owned(), Ok(post));
-    let html = render(TWITTER, "url: https://x.com/example/status/12345", &data)
-        .unwrap()
-        .unwrap();
+    for part in [
+        "😀 A &amp; B &lt;script&gt; <a href=\"https://example.com\"",
+        ">example.com</a> <a href=\"https://x.com/hashtag/%E5%BC%80%E6%BA%90\"",
+        ">#开源</a> <a href=\"https://x.com/alice\"",
+    ] {
+        assert!(html.contains(part), "{part}\n{html}");
+    }
+    let html = tweet(|post| post["raw_text"]["display_text_range"] = serde_json::json!([0, 99]));
     assert!(
-        html.contains(
-            "😀 A &amp; B &lt;script&gt; &#x27; &amp;lt; <a href=\"https://example.com\""
-        ),
-        "{html}"
+        html.unwrap()
+            .contains("role=\"status\">Twitter preview contains an invalid text range</p>")
     );
-    assert!(!html.contains("<script>"));
-    assert!(!html.contains("https://t.co/example"));
 }
 
 #[test]
-fn twitter_text_ranges_count_utf16_units() {
-    let mut post: link_preview::twitter::Post = serde_json::from_str(include_str!(
-        "../../../link-preview/tests/fixtures/tweet.json"
-    ))
-    .unwrap();
-    post.text = "一路绿灯了🫠 #开源".to_owned();
-    post.display_text_range = [0, post.text.encode_utf16().count()];
-    post.entities.hashtags.push(link_preview::twitter::Hashtag {
-        indices: [8, 11],
-        text: "开源".to_owned(),
-    });
+fn memo_cards() {
+    let source = "url: https://memos.you-find.me/memo/a-1\nalign: narrow";
+    let url = "https://memos.kawa.ee/memo/a-1".to_owned();
+    assert!(
+        references(&format!("```embed:memos\n{source}\n```"))
+            .unwrap()
+            .memos
+            .contains(&url)
+    );
     let mut data = Data::default();
-    data.tweets
-        .insert("https://x.com/example/status/12345".to_owned(), Ok(post));
-    let html = render(TWITTER, "url: https://x.com/example/status/12345", &data)
-        .unwrap()
-        .unwrap();
-    assert!(html.contains("一路绿灯了🫠 <a href=\"https://x.com/hashtag/%E5%BC%80%E6%BA%90\""));
-    assert!(html.contains(">#开源</a></p>"));
+    data.memos.insert(
+        url.clone(),
+        Ok(Memo {
+            html: "<p>Hello <strong>memo</strong></p>".to_owned(),
+            date: "2026-05-12T00:49:41.735Z".to_owned(),
+        }),
+    );
+    let html = render(MEMOS, source, &data).unwrap().unwrap();
+    assert!(html.contains("content-embed-memos content-embed-narrow"));
+    assert!(html.contains("<p>Hello <strong>memo</strong></p>"));
+    assert!(html.contains(&format!("href=\"{url}\"")));
+    assert!(html.contains("00:49 UTC · May 12, 2026"));
+    data.memos.insert(url, Err("memo is private".to_owned()));
+    let html = render(MEMOS, source, &data).unwrap().unwrap();
+    assert!(html.contains("role=\"status\">memo is private</p>"));
+}
 
-    let post = data
-        .tweets
-        .get_mut("https://x.com/example/status/12345")
-        .unwrap()
-        .as_mut()
-        .unwrap();
-    post.display_text_range = [0, 6];
-    let html = render(TWITTER, "url: https://x.com/example/status/12345", &data)
-        .unwrap()
-        .unwrap();
-    assert!(html.contains("role=\"status\">Twitter preview contains an invalid text range</p>"));
-    assert!(html.contains("<a href=\"https://x.com/example/status/12345\""));
+#[test]
+fn photo_cards() {
+    let source = "url: https://moment.you-find.me/?photo=b-2";
+    let url = "https://moment.kawa.ee/?photo=b-2".to_owned();
+    assert!(
+        references(&format!("```embed:moment\n{source}\n```"))
+            .unwrap()
+            .photos
+            .contains(&url)
+    );
+    let mut data = Data::default();
+    data.photos.insert(
+        url.clone(),
+        Ok(serde_json::from_value(serde_json::json!({
+            "photo": {
+                "title": "<Bridge>",
+                "description": null,
+                "width": 3000,
+                "height": 4000,
+                "thumbnailUrl": "/api/photos/b-2/thumb?v=1"
+            },
+            "facts": {"place": "Bath", "time": "June 17, 2026", "camera": null}
+        }))
+        .unwrap()),
+    );
+    let html = render(MOMENT, source, &data).unwrap().unwrap();
+    assert!(html.contains("data-portrait=\"true\""));
+    assert!(html.contains(&format!("href=\"{url}\"")));
+    assert!(html.contains("src=\"https://moment.kawa.ee/api/photos/b-2/thumb?v=1\""));
+    assert!(html.contains("<strong>&lt;Bridge&gt;</strong>"));
+    assert!(html.contains("Bath · June 17, 2026</footer>"));
 }
 
 #[test]

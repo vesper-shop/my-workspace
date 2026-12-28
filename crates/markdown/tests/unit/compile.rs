@@ -20,7 +20,7 @@ align: left
 
 ```embed:storyboard
 align: right
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 120" role="img">
+<svg viewBox="0 0 320 120" role="img">
 <title>Draft sequence</title><desc>Two hand-drawn notes connected by an arrow.</desc>
 <path class="note" d="M10 15 L130 13 L132 92 L8 94 Z"/>
 <path class="sketch-shadow" d="M10 15 L130 13 L132 92 L8 94 Z"/>

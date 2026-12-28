@@ -1,6 +1,6 @@
 use futures_util::stream::{self, StreamExt};
 use md_dialect::{ArticleMetadata, EmbedError, embed};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const CONCURRENCY: usize = 4;
 
@@ -9,39 +9,40 @@ pub(crate) async fn read(
     articles: HashMap<String, ArticleMetadata>,
 ) -> Result<embed::Data, EmbedError> {
     let references = embed::references(source)?;
+    let (repositories, links, tweets, telegram_posts, memos, photos) = futures_util::join!(
+        resolve(references.repositories, |repo| async move {
+            github::read_repository(&repo).await
+        }),
+        resolve(references.links, |url| async move {
+            link_preview::read(&url).await
+        }),
+        resolve(references.tweets, |url| async move {
+            link_preview::twitter::read(&url).await
+        }),
+        resolve(references.telegram_posts, |url| async move {
+            link_preview::telegram::read(&url).await
+        }),
+        resolve(references.memos, |url| async move {
+            let memo = link_preview::memos::read(&url).await?;
+            Ok(embed::Memo {
+                html: crate::render_memo(&memo.source),
+                date: memo.date_published,
+            })
+        }),
+        resolve(references.photos, |url| async move {
+            link_preview::moment::read(&url).await
+        }),
+    );
     let mut data = embed::Data {
+        repositories,
+        links,
+        tweets,
+        telegram_posts,
+        memos,
+        photos,
+        stocks: HashMap::new(),
         articles,
-        ..embed::Data::default()
     };
-    data.repositories = stream::iter(references.repositories.into_iter().map(|repo| async move {
-        let snapshot = github::read_repository(&repo).await;
-        (repo, snapshot)
-    }))
-    .buffer_unordered(CONCURRENCY)
-    .collect()
-    .await;
-    data.links = stream::iter(references.links.into_iter().map(|url| async move {
-        let metadata = link_preview::read(&url).await;
-        (url, metadata)
-    }))
-    .buffer_unordered(CONCURRENCY)
-    .collect()
-    .await;
-    data.tweets = stream::iter(references.tweets.into_iter().map(|url| async move {
-        let post = link_preview::twitter::read(&url).await;
-        (url, post)
-    }))
-    .buffer_unordered(CONCURRENCY)
-    .collect()
-    .await;
-    data.telegram_posts =
-        stream::iter(references.telegram_posts.into_iter().map(|url| async move {
-            let post = link_preview::telegram::read(&url).await;
-            (url, post)
-        }))
-        .buffer_unordered(CONCURRENCY)
-        .collect()
-        .await;
     if !references.stocks.is_empty() {
         match market_data::stocks::read(references.stocks.iter().cloned().collect()).await {
             Ok(report) => {
@@ -60,4 +61,21 @@ pub(crate) async fn read(
         }
     }
     Ok(data)
+}
+
+async fn resolve<T, F>(
+    keys: HashSet<String>,
+    read: impl Fn(String) -> F,
+) -> HashMap<String, Result<T, String>>
+where
+    F: Future<Output = Result<T, String>>,
+{
+    stream::iter(keys)
+        .map(|key| {
+            let item = read(key.clone());
+            async move { (key, item.await) }
+        })
+        .buffer_unordered(CONCURRENCY)
+        .collect()
+        .await
 }

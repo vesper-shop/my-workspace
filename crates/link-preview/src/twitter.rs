@@ -1,84 +1,92 @@
 //! Public X / Twitter cards, without account credentials or executable embeds.
 use serde::Deserialize;
-use std::time::Duration;
 use url::Url;
 
-/// Fields consumed by the shared Markdown renderer, from Twitter's syndication response.
+/// Fields consumed by the shared Markdown renderer, from FxTwitter's status API; ranges count characters.
 #[derive(Debug, Deserialize)]
 pub struct Post {
-    #[serde(rename = "id_str")]
     pub id: String,
+    pub created_timestamp: i64,
+    pub raw_text: Body,
+    pub author: Author,
+    pub media: Attachments,
+    pub quote: Option<Quote>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum Quote {
+    Status(Box<Post>),
+    Tombstone,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Body {
     pub text: String,
-    pub user: Author,
-    pub created_at: String,
-    #[serde(default)]
-    pub entities: Entities,
     pub display_text_range: [usize; 2],
-    #[serde(rename = "mediaDetails", default)]
-    pub media: Vec<Media>,
-    pub quoted_tweet: Option<Box<Post>>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-pub struct Entities {
-    #[serde(default)]
-    pub urls: Vec<Link>,
-    #[serde(default)]
-    pub user_mentions: Vec<Mention>,
-    #[serde(default)]
-    pub hashtags: Vec<Hashtag>,
+    pub facets: Vec<Facet>,
 }
 
 #[derive(Debug, Deserialize)]
-pub struct Link {
-    pub indices: [usize; 2],
-    pub expanded_url: String,
-    pub display_url: String,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct Mention {
-    pub indices: [usize; 2],
-    pub screen_name: String,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct Hashtag {
-    pub indices: [usize; 2],
-    pub text: String,
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum Facet {
+    Url {
+        indices: [usize; 2],
+        replacement: String,
+        display: String,
+    },
+    Mention {
+        indices: [usize; 2],
+        original: String,
+    },
+    Hashtag {
+        indices: [usize; 2],
+        original: String,
+    },
+    #[serde(other)]
+    Other,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct Author {
     pub name: String,
     pub screen_name: String,
-    pub profile_image_url_https: String,
+    pub avatar_url: String,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct Attachments {
+    #[serde(default)]
+    pub all: Vec<Media>,
 }
 
 #[derive(Debug, Deserialize)]
-pub struct Media {
-    pub media_url_https: String,
-    pub ext_alt_text: Option<String>,
-    pub original_info: Option<Size>,
-    pub video_info: Option<Video>,
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum Media {
+    Photo {
+        url: String,
+        #[serde(rename = "altText")]
+        alt: Option<String>,
+        width: u32,
+        height: u32,
+    },
+    #[serde(alias = "gif")]
+    Video {
+        thumbnail_url: String,
+        formats: Vec<Format>,
+        width: u32,
+        height: u32,
+    },
+    #[serde(other)]
+    Other,
 }
 
 #[derive(Debug, Deserialize)]
-pub struct Size {
-    pub width: u32,
-    pub height: u32,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct Video {
-    pub variants: Vec<Variant>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct Variant {
-    pub content_type: String,
+pub struct Format {
     pub url: String,
     pub bitrate: Option<u64>,
+    pub container: Option<String>,
+    pub codec: Option<String>,
 }
 
 pub fn canonical_url(value: &str) -> Result<String, String> {
@@ -129,31 +137,12 @@ pub async fn read(value: &str) -> Result<Post, String> {
         .rsplit('/')
         .next()
         .expect("canonical status URL has an ID");
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(15))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|_| "could not create Twitter preview client")?;
-    let mut response = client
-        .get("https://cdn.syndication.twimg.com/tweet-result")
-        .query(&[("id", id), ("lang", "en"), ("token", "1")])
-        .header(reqwest::header::ACCEPT, "application/json")
-        .header(reqwest::header::USER_AGENT, "Vesper")
-        .send()
-        .await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(|error| format!("could not fetch Twitter preview: {error}"))?;
-    let mut body = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| "could not read Twitter preview")?
-    {
-        if body.len() + chunk.len() > super::MAX_HTML_BYTES {
-            return Err("Twitter preview exceeds 1 MiB".to_owned());
-        }
-        body.extend_from_slice(&chunk);
-    }
+    let body = super::fetch(
+        "Twitter",
+        &format!("https://api.fxtwitter.com/2/status/{id}"),
+        "application/json",
+    )
+    .await?;
     let post = parse(&body)?;
     if post.id != id {
         return Err("Twitter preview returned a different post".to_owned());
@@ -162,11 +151,13 @@ pub async fn read(value: &str) -> Result<Post, String> {
 }
 
 fn parse(body: &[u8]) -> Result<Post, String> {
-    let post: Post = serde_json::from_slice(body).map_err(|_| "invalid Twitter preview")?;
-    if post.user.name.trim().is_empty() || post.text.trim().is_empty() {
-        return Err("Twitter preview is missing author or body".to_owned());
+    #[derive(Deserialize)]
+    struct Response {
+        status: Post,
     }
-    Ok(post)
+    let Response { status } =
+        serde_json::from_slice(body).map_err(|_| "invalid Twitter preview")?;
+    Ok(status)
 }
 
 #[cfg(test)]
@@ -208,12 +199,15 @@ mod tests {
     }
 
     #[test]
-    fn reads_syndication_media() {
-        let post = parse(include_bytes!("../tests/fixtures/tweet.json")).unwrap();
-        assert_eq!(post.user.screen_name, "example");
-        assert_eq!(post.media.len(), 1);
-        assert!(post.quoted_tweet.is_some());
-        assert!(parse(br#"{}"#).is_err());
-        assert!(parse(br#"{"__typename":"TweetTombstone"}"#).is_err());
+    fn status_with_media_and_quote() {
+        let post = format!(
+            r#"{{"code":200,"status":{}}}"#,
+            include_str!("../tests/fixtures/tweet.json")
+        );
+        let post = parse(post.as_bytes()).unwrap();
+        assert_eq!(post.author.screen_name, "example");
+        assert_eq!(post.media.all.len(), 1);
+        assert!(matches!(post.quote, Some(Quote::Status(_))));
+        assert!(parse(br#"{"code":404,"message":"NOT_FOUND"}"#).is_err());
     }
 }

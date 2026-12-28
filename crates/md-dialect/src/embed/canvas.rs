@@ -1,4 +1,5 @@
 use super::{EmbedError, check_align, unquote};
+use std::borrow::Cow;
 use std::io::Cursor;
 
 pub(super) fn split_header(source: &str) -> (Option<&str>, &str) {
@@ -33,6 +34,13 @@ pub(super) fn render(kind: &'static str, source: &str) -> Result<String, EmbedEr
         });
     }
 
+    // Browsers place inline SVG in its namespace on their own; the XML filter needs it declared.
+    let svg = match svg.split_once('>') {
+        Some((root, _)) if !root.contains("xmlns=") => {
+            Cow::Owned(svg.replacen("<svg", "<svg xmlns=\"http://www.w3.org/2000/svg\"", 1))
+        }
+        _ => Cow::Borrowed(svg),
+    };
     let mut sanitized = Vec::new();
     svg_hush::Filter::new()
         .filter(&mut Cursor::new(svg.as_bytes()), &mut sanitized)

@@ -1,3 +1,5 @@
+pub mod memos;
+pub mod moment;
 pub mod telegram;
 pub mod twitter;
 
@@ -60,6 +62,45 @@ fn public_ip(ip: IpAddr) -> bool {
                 && !(segments[0] == 0x3fff && segments[1] < 0x1000)
         }
     }
+}
+
+async fn fetch(site: &str, url: &str, accept: &str) -> Result<Vec<u8>, String> {
+    let mut response = reqwest::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent("Vesper")
+        .build()
+        .map_err(|_| format!("could not create {site} preview client"))?
+        .get(url)
+        .header(reqwest::header::ACCEPT, accept)
+        .send()
+        .await
+        .and_then(reqwest::Response::error_for_status)
+        .map_err(|error| format!("could not fetch {site} preview: {error}"))?;
+    let mut body = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| format!("could not read {site} preview"))?
+    {
+        if body.len() + chunk.len() > MAX_HTML_BYTES {
+            return Err(format!("{site} preview exceeds 1 MiB"));
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
+}
+
+fn page_id<'a>(value: &'a str, name: &str, path: &str) -> Option<&'a str> {
+    ["kawa.ee", "you-find.me"]
+        .iter()
+        .find_map(|domain| value.strip_prefix(&format!("https://{name}.{domain}{path}")))
+        .filter(|id| {
+            (1..=64).contains(&id.len())
+                && id
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+        })
 }
 
 struct PublicDns;

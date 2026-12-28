@@ -75,13 +75,15 @@ that edge; `narrow` centers the same width. Alignment never changes authorizatio
 
 ## Provider cards
 
-| Fence            | Required field                       | Resolved content    |
-| ---------------- | ------------------------------------ | ------------------- |
-| `embed:github`   | `repo: owner/name`                   | Repository metadata |
-| `embed:stock`    | `code: AAPL`                         | Stock price series  |
-| `embed:link`     | `url: https://example.com`           | Website preview     |
-| `embed:twitter`  | `url: https://x.com/user/status/123` | Public post preview |
-| `embed:telegram` | `url: https://t.me/channel/123`      | Public channel post |
+| Fence            | Required field                          | Resolved content           |
+| ---------------- | --------------------------------------- | -------------------------- |
+| `embed:github`   | `repo: owner/name`                      | Repository metadata        |
+| `embed:stock`    | `code: AAPL`                            | Stock price series         |
+| `embed:link`     | `url: https://example.com`              | Website preview            |
+| `embed:twitter`  | `url: https://x.com/user/status/123`    | Public post preview        |
+| `embed:telegram` | `url: https://t.me/channel/123`         | Public channel post        |
+| `embed:memos`    | `url: https://memos.kawa.ee/memo/id`    | Whole public memo          |
+| `embed:moment`   | `url: https://moment.kawa.ee/?photo=id` | Public photo and its facts |
 
 The `github`, `market-data`, and `link-preview` crates resolve provider data during compilation.
 Provider metadata never rewrites stored Markdown. A failed read, or provider data that fails
@@ -94,18 +96,22 @@ nondefault port, on `x.com`, `www.x.com`, `twitter.com`, `www.twitter.com`, or `
 Its path is `/handle/status/id`: handles contain 1–15 ASCII letters, digits or underscores, and IDs
 contain 1–20 digits without a leading zero. Canonical URLs use `x.com`, a lowercase handle and no
 trailing slash, query or fragment. Reads are deduplicated by canonical URL, with up to four requests
-in flight.
+in flight for each kind of card.
 
-`link-preview` reads the fixed Twitter syndication endpoint without redirects, with a 15-second
-timeout and 1 MiB response limit. Its typed response supplies author identity, display text range,
-media, quoted post and creation date. The shared Rust renderer slices text using provider indices, which count UTF-16 code units,
-decodes HTML entities once and safely escapes the result. It validates outgoing URLs and emits
-the card used by both reading and draft preview. Images load without referrers;
-video uses native controls and never autoplays. Provider HTML and scripts never enter either view.
+`link-preview` reads posts, memos and photos from fixed endpoints without redirects, with a
+15-second timeout and 1 MiB response limit. Posts come from FxTwitter's keyless status API, since X
+refuses its syndication endpoint to servers. The typed response supplies author identity, text with
+its links, media, quoted post and creation date; text ranges count characters. The shared Rust
+renderer escapes every value, validates outgoing URLs and emits the card used by both reading and
+draft preview. Images load without referrers; video uses native controls and never autoplays.
+Provider HTML and scripts never enter either view.
 
 `embed:telegram` accepts public channel posts on `t.me` or `telegram.me` (optional `/s/`),
-normalized to `https://t.me/channel/id`. `link-preview` reads its keyless `?embed=1&mode=tme` page
-with the Twitter limits.
+normalized to `https://t.me/channel/id`, and reads the keyless `?embed=1&mode=tme` page.
+
+`embed:memos` and `embed:moment` also accept the `you-find.me` addresses. A memo is read as Markdown
+from the structured data of its page and rendered with the Memos profile; a photo comes from
+Moment's API with its title, story, place, time and camera.
 
 ## Article cards
 

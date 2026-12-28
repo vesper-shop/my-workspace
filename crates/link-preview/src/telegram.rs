@@ -1,6 +1,5 @@
 //! Public Telegram channel posts read from the keyless `?embed=1` widget page.
 use dom_query::{Document, NodeRef};
-use std::time::Duration;
 use url::Url;
 
 pub struct Post {
@@ -66,35 +65,7 @@ pub fn canonical_url(value: &str) -> Result<String, String> {
 
 pub async fn read(value: &str) -> Result<Post, String> {
     let url = canonical_url(value)?;
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(15))
-        .redirect(reqwest::redirect::Policy::none())
-        .user_agent(concat!(
-            "Vesper/",
-            env!("CARGO_PKG_VERSION"),
-            " (Telegram post preview)"
-        ))
-        .build()
-        .map_err(|_| "could not create Telegram preview client")?;
-    let mut response = client
-        .get(&url)
-        .query(&[("embed", "1"), ("mode", "tme")])
-        .header(reqwest::header::ACCEPT, "text/html")
-        .send()
-        .await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(|error| format!("could not fetch Telegram preview: {error}"))?;
-    let mut body = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| "could not read Telegram preview")?
-    {
-        if body.len() + chunk.len() > super::MAX_HTML_BYTES {
-            return Err("Telegram preview exceeds 1 MiB".to_owned());
-        }
-        body.extend_from_slice(&chunk);
-    }
+    let body = super::fetch("Telegram", &format!("{url}?embed=1&mode=tme"), "text/html").await?;
     parse(&String::from_utf8_lossy(&body), url)
 }
 

@@ -235,7 +235,8 @@ keyboard focus. A single image keeps its aspect ratio within 22rem height. Video
 reader's playback controls. Reduced motion disables transitions. Unavailable posts retain a
 canonical source link and explanatory message. Ordinary link descriptions remain clamped.
 
-Telegram cards reuse the Twitter layout with the Telegram mark and add view counts. Callouts use a
+Telegram cards reuse the Twitter layout with the Telegram mark and add view counts; memo cards reuse
+it without a mark. Photo cards share its frame and set a portrait picture beside its text. Callouts use a
 semantic-colour left border on a muted surface. Galleries stack 2–6 images as a card deck that
 turns on click with previous/next controls, and grid 7+ images into a 3×3 square grid whose ninth
 cell shows the remaining count. Double-clicking the stack, or clicking a grid or single image,
