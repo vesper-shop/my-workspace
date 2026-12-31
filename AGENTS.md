@@ -25,6 +25,12 @@ Create a package only when it owns a stable independent responsibility or is gen
 - Use Cargo fmt, Clippy, check, and test for Rust.
 - JavaScript, TypeScript, and Svelte use tabs and double quotes. Rust follows `cargo fmt`.
 - Workspace-owned dependencies use `workspace:*` in pnpm and workspace dependencies in Cargo.
+- Do not add unit tests after the code is written. Prefer end-to-end tests of whole features that
+  leave a repeatable result. To test a part alone, first list how it can fail, then write the code.
+- Before adding complexity for a speculative or very unlikely race or security edge case, explain
+  the concrete failure, its likelihood and the cost, and get agreement.
+- Put a rule in types, lint or a test when it can be checked there. Keep prose for judgment calls,
+  and delete text that restates code.
 - Preserve unrelated user changes. Commit messages follow Conventional Commits.
 - Do not embed secrets in packaged code, logs, or source files. Provider responses must not expose
   credentials; the typed Settings read command may return stored values solely to prefill its form.
